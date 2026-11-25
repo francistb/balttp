@@ -1,0 +1,14 @@
+.venv
+build
+.git
+**/__pycache__
+server/data
+server/tests
+vendor/zelda3
+vendor/archipelago/.git
+vendor/archipelago/docs
+vendor/archipelago/inno_setup.iss
+web
+*.sfc
+*.smc
+.env

@@ -1,0 +1,18 @@
+*.sfc
+*.smc
+zelda3_assets.dat
+server/data/
+.venv/
+__pycache__/
+build/
+.env
+data/
+.DS_Store
+
+# built by scripts_build_web.sh
+client/zelda3.js
+client/zelda3.wasm
+client/zelda3.data
+
+# a global *.patch ignore would otherwise hide this
+!web/zelda3-rando.patch

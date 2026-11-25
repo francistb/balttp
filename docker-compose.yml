@@ -1,0 +1,33 @@
+services:
+  balttp:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - ./data:/data            # balttp.db, zelda3_assets.dat, bootstrap-invite.txt
+    environment:
+      TURN_URL: ${TURN_URL:-}
+      TURN_SECRET: ${TURN_SECRET:-}
+      STUN_URL: ${STUN_URL:-stun:stun.l.google.com:19302}
+    ports:
+      - "${BALTTP_BIND:-127.0.0.1}:${BALTTP_PORT:-8000}:8000"   # local checks only by default; the tunnel uses the compose network
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    # http2 (TCP) rather than the default QUIC (UDP): more reliable over home Wi-Fi and NAT
+    command: tunnel --no-autoupdate --protocol http2 run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - balttp
+
+  # Optional relay for players behind strict NATs: docker compose --profile turn up -d
+  turn:
+    profiles: ["turn"]
+    image: coturn/coturn:latest
+    restart: unless-stopped
+    network_mode: host
+    command: >
+      -n --log-file=stdout --no-cli --fingerprint --use-auth-secret
+      --static-auth-secret=${TURN_SECRET:-} --realm=${TURN_REALM:-alttp}
+      --listening-port=3478 --min-port=49160 --max-port=49200

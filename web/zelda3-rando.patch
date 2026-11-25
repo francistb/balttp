@@ -1,0 +1,1055 @@
+diff -ruN z3-orig/snes/ppu.c z3/snes/ppu.c
+--- z3-orig/snes/ppu.c	2026-10-02 19:58:23
++++ z3/snes/ppu.c	2026-11-26 15:20:21
+@@ -213,26 +213,35 @@
+   // There are at most 5 windows.
+   // Algorithm from Snes9x
+   uint32 winflags = GET_WINDOW_FLAGS(ppu, layer);
++  // Screen-wide effects (the death iris) cover the whole picture, so let windows that span the original 256 pixels
++  // reach the widescreen edges too.
++  int w1l = ppu->window1left, w1r = ppu->window1right, w2l = ppu->window2left, w2r = ppu->window2right;
++  if (ppu->winExtend && layer != 2) {
++    if (w1l == 0) w1l = -(int)ppu->extraLeftCur;
++    if (w1r == 255) w1r = 255 + ppu->extraRightCur;
++    if (w2l == 0) w2l = -(int)ppu->extraLeftCur;
++    if (w2r == 255) w2r = 255 + ppu->extraRightCur;
++  }
+   uint nr = 1;
+   int window_right = 256 + (layer != 2 ? ppu->extraRightCur : 0);
+   win->edges[0] = - (layer != 2 ? ppu->extraLeftCur : 0);
+   win->edges[1] = window_right;
+   uint i, j;
+   int t;
+-  bool w1_ena = (winflags & kWindow1Enabled) && ppu->window1left <= ppu->window1right;
++  bool w1_ena = (winflags & kWindow1Enabled) && w1l <= w1r;
+   if (w1_ena) {
+-    if (ppu->window1left > win->edges[0]) {
+-      win->edges[nr] = ppu->window1left;
++    if (w1l > win->edges[0]) {
++      win->edges[nr] = w1l;
+       win->edges[++nr] = window_right;
+     }
+-    if (ppu->window1right + 1 < window_right) {
+-      win->edges[nr] = ppu->window1right + 1;
++    if (w1r + 1 < window_right) {
++      win->edges[nr] = w1r + 1;
+       win->edges[++nr] = window_right;
+     }
+   }
+-  bool w2_ena = (winflags & kWindow2Enabled) && ppu->window2left <= ppu->window2right;
++  bool w2_ena = (winflags & kWindow2Enabled) && w2l <= w2r;
+   if (w2_ena) {
+-    for (i = 0; i <= nr && (t = ppu->window2left) != win->edges[i]; i++) {
++    for (i = 0; i <= nr && (t = w2l) != win->edges[i]; i++) {
+       if (t < win->edges[i]) {
+         for (j = nr++; j >= i; j--)
+           win->edges[j + 1] = win->edges[j];
+@@ -240,7 +249,7 @@
+         break;
+       }
+     }
+-    for (; i <= nr && (t = ppu->window2right + 1) != win->edges[i]; i++) {
++    for (; i <= nr && (t = w2r + 1) != win->edges[i]; i++) {
+       if (t < win->edges[i]) {
+         for (j = nr++; j >= i; j--)
+           win->edges[j + 1] = win->edges[j];
+@@ -253,15 +262,15 @@
+   // get a bitmap of how regions map to windows
+   uint8 w1_bits = 0, w2_bits = 0;
+   if (w1_ena) {
+-    for (i = 0; win->edges[i] != ppu->window1left; i++);
+-    for (j = i; win->edges[j] != ppu->window1right + 1; j++);
++    for (i = 0; win->edges[i] != w1l; i++);
++    for (j = i; win->edges[j] != w1r + 1; j++);
+     w1_bits = ((1 << (j - i)) - 1) << i;
+   }
+   if ((winflags & (kWindow1Enabled | kWindow1Inversed)) == (kWindow1Enabled | kWindow1Inversed))
+     w1_bits = ~w1_bits;
+   if (w2_ena) {
+-    for (i = 0; win->edges[i] != ppu->window2left; i++);
+-    for (j = i; win->edges[j] != ppu->window2right + 1; j++);
++    for (i = 0; win->edges[i] != w2l; i++);
++    for (j = i; win->edges[j] != w2r + 1; j++);
+     w2_bits = ((1 << (j - i)) - 1) << i;
+   }
+   if ((winflags & (kWindow2Enabled | kWindow2Inversed)) == (kWindow2Enabled | kWindow2Inversed))
+@@ -381,6 +390,14 @@
+     return;  // layer is completely hidden
+   PpuWindows win;
+   IS_SCREEN_WINDOWED(ppu, sub, layer) ? PpuWindows_Calc(&win, ppu, layer) : PpuWindows_Clear(&win, ppu, layer);
++  // Widescreen HUD: draw the HUD layer as two halves pinned to the left and right edges of the picture.
++  int split_l = 0, split_r = 0;
++  if (ppu->hudSplit && layer == 2 && y < 72 && win.nr == 1 && !win.bits && ppu->extraLeftCur + ppu->extraRightCur != 0) {
++    split_l = ppu->extraLeftCur, split_r = ppu->extraRightCur;
++    // Column 18 is where the counters end (the arrow count is in columns 15-17) and the key count and hearts begin.
++    win.edges[0] = -split_l, win.edges[1] = 144 - split_l, win.edges[2] = 256 + split_r - 112, win.edges[3] = 256 + split_r;
++    win.nr = 3, win.bits = 2;
++  }
+   BgLayer *bglayer = &ppu->bgLayer[layer];
+   y += bglayer->vScroll;
+   int sc_offs = bglayer->tilemapAdr + (((y >> 3) & 0x1f) << 5);
+@@ -397,7 +414,7 @@
+   for (size_t windex = 0; windex < win.nr; windex++) {
+     if (win.bits & (1 << windex))
+       continue;  // layer is disabled for this window part
+-    uint x = win.edges[windex] + bglayer->hScroll;
++    uint x = win.edges[windex] + bglayer->hScroll + (windex == 0 ? split_l : windex == 2 ? -split_r : 0);
+     uint w = win.edges[windex + 1] - win.edges[windex];
+     PpuZbufType *dstz = ppu->bgBuffers[sub].data + win.edges[windex] + kPpuExtraLeftRight;
+     const uint16 *tp = tps[x >> 8 & 1] + ((x >> 3) & 0x1f);
+@@ -839,6 +856,13 @@
+   }
+ }
+ 
++
++static uint32 g_ghost_left[240][kPpuExtraLeftRight], g_ghost_right[240][kPpuExtraLeftRight];
++
++static inline uint32 GhostFade(uint32 c, uint32 fade) {  // fade is 0..16
++  return ((((c >> 16) & 0xff) * fade >> 4) << 16) | ((((c >> 8) & 0xff) * fade >> 4) << 8) | ((c & 0xff) * fade >> 4);
++}
++
+ static NOINLINE void PpuDrawWholeLine(Ppu *ppu, uint y) {
+   if (ppu->forcedBlank) {
+     uint8 *dst = &ppu->renderBuffer[(y - 1) * ppu->renderPitch];
+@@ -939,12 +963,46 @@
+     }
+   } while (cw_clip_math >>= 1, ++windex < cwin.nr);
+ 
+-  // Clear out stuff on the sides.
+-  if (ppu->extraLeftRight - ppu->extraLeftCur != 0)
+-    memset(dst_org, 0, sizeof(uint32) * (ppu->extraLeftRight - ppu->extraLeftCur));
+-  if (ppu->extraLeftRight - ppu->extraRightCur != 0)
+-    memset(dst_org + (256 + ppu->extraLeftRight * 2 - (ppu->extraLeftRight - ppu->extraRightCur)), 0,
+-        sizeof(uint32) * (ppu->extraLeftRight - ppu->extraRightCur));
++  // Clear out stuff on the sides, or show what the side strips held before the side space ran out, faded. The HUD
++  // lives in the top rows, so those stay black.
++  int bar_l = ppu->extraLeftRight - ppu->extraLeftCur, bar_r = ppu->extraLeftRight - ppu->extraRightCur;
++  int row = y - 1;
++  if (row < 240) {
++    if (ppu->ghostCapture & 1) {
++      if (bar_l == 0) {
++        memcpy(g_ghost_left[row], dst_org, sizeof(uint32) * ppu->extraLeftRight);
++        ppu->ghostValid |= 1;
++      }
++    }
++    if (ppu->ghostCapture & 2) {
++      if (bar_r == 0) {
++        memcpy(g_ghost_right[row], dst_org + 256 + ppu->extraLeftRight, sizeof(uint32) * ppu->extraLeftRight);
++        ppu->ghostValid |= 2;
++      }
++    }
++  }
++  bool ghost_ok = row < 240;  // the HUD sits in the top rows at the very edges of the side strips, so skip those
++  bool hud_rows = row < 64;
++  if (bar_l != 0) {
++    if (ghost_ok && ppu->ghostFadeL != 0 && (ppu->ghostValid & 1)) {
++      for (int c = 0; c < bar_l; c++)
++      {
++        int gc = ppu->extraLeftRight - bar_l + c;
++        dst_org[c] = hud_rows ? 0 : GhostFade(g_ghost_left[row][gc], ppu->ghostFadeL);
++      }
++    } else {
++      memset(dst_org, 0, sizeof(uint32) * bar_l);
++    }
++  }
++  if (bar_r != 0) {
++    uint32 *rdst = dst_org + (256 + ppu->extraLeftRight * 2 - bar_r);
++    if (ghost_ok && ppu->ghostFadeR != 0 && (ppu->ghostValid & 2)) {
++      for (int c = 0; c < bar_r; c++)
++        rdst[c] = hud_rows ? 0 : GhostFade(g_ghost_right[row][c], ppu->ghostFadeR);
++    } else {
++      memset(rdst, 0, sizeof(uint32) * bar_r);
++    }
++  }
+ }
+ 
+ static void ppu_handlePixel(Ppu* ppu, int x, int y) {
+diff -ruN z3-orig/snes/ppu.h z3/snes/ppu.h
+--- z3-orig/snes/ppu.h	2026-10-02 19:58:23
++++ z3/snes/ppu.h	2026-11-26 15:20:21
+@@ -81,6 +81,9 @@
+   uint8_t fixedColorR, fixedColorG, fixedColorB;
+   // settings
+   bool forcedBlank;
++  bool hudSplit;
++  bool winExtend;
++  uint8_t ghostCapture, ghostFadeL, ghostFadeR, ghostValid;  // keep the side strips and show them, faded, where the side space is empty
+   uint8_t brightness;
+   uint8_t mode;
+ 
+diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
+--- z3-orig/src/ancilla.c	2026-10-02 19:58:23
++++ z3/src/ancilla.c	2026-11-26 15:20:21
+@@ -11,6 +11,8 @@
+ #include "dungeon.h"
+ #include "sprite_main.h"
+ #include "assets.h"
++uint8 Rando_ChestOpened(int loc, uint8 orig);
++uint8 Rando_Milestone(uint8 item);
+ 
+ static const uint8 kAncilla_Pflags[68] = {
+   0,    8,  0xc, 0x10, 0x10,    4, 0x10, 0x18,    8,    8,    8,    0, 0x14, 0, 0x10, 0x28,
+@@ -3475,6 +3477,8 @@
+     else
+       msg = kReceiveItemMsgs[ancilla_item_to_link[k]];
+   }
++  if (ancilla_item_to_link[k] == 0x49)
++    msg = -1;  // the uncle already speaks for himself
+   if (msg != -1) {
+     dialogue_message_index = msg;
+     if (msg == 0x70)
+@@ -3768,7 +3772,7 @@
+         link_player_handler_state = 0;
+       }
+       item_receipt_method = 3;
+-      Link_ReceiveItem(ancilla_item_to_link[k], 0);
++      Link_ReceiveItem(Rando_Milestone(ancilla_item_to_link[k]), 0);
+       return;
+     }
+ 
+@@ -4016,7 +4020,7 @@
+       if (Ancilla_CheckLinkCollision(k, 2, &coll_out) && !related_to_hookshot && link_auxiliary_state == 0) {
+         ancilla_type[k] = 0;
+         item_receipt_method = 0;
+-        Link_ReceiveItem(0x14, 0);
++        Link_ReceiveItem(Rando_ChestOpened(318, 0x14), 0);
+         return;
+       }
+     }
+@@ -6694,9 +6698,10 @@
+   }
+ }
+ 
++int Rando_GtCrystalsMet(void);
+ void AncillaAdd_GTCutscene() {  // 899b83
+   if (link_state_bits & 0x80 | link_auxiliary_state ||
+-     (link_has_crystals & 0x7f) != 0x7f ||
++     !Rando_GtCrystalsMet() ||
+       save_ow_event_info[0x43] & 0x20)
+     return;
+ 
+diff -ruN z3-orig/src/config.c z3/src/config.c
+--- z3-orig/src/config.c	2026-10-02 19:58:23
++++ z3/src/config.c	2026-11-26 15:20:21
+@@ -447,7 +447,9 @@
+       return true;
+     }
+   } else if (section == 4) {
+-    if (StringEqualsNoCase(key, "ItemSwitchLR")) {
++    if (StringEqualsNoCase(key, "WideHud")) {
++      return ParseBool(value, &g_config.wide_hud);
++    } else if (StringEqualsNoCase(key, "ItemSwitchLR")) {
+       return ParseBoolBit(value, &g_config.features0, kFeatures0_SwitchLR);
+     } else if (StringEqualsNoCase(key, "ItemSwitchLRLimit")) {
+       return ParseBoolBit(value, &g_config.features0, kFeatures0_SwitchLRLimit);
+diff -ruN z3-orig/src/config.h z3/src/config.h
+--- z3-orig/src/config.h	2026-10-02 19:58:23
++++ z3/src/config.h	2026-11-26 15:20:21
+@@ -60,6 +60,7 @@
+   uint16 audio_samples;
+   bool autosave;
+   uint8 extended_aspect_ratio;
++  bool wide_hud;
+   bool extend_y;
+   bool no_sprite_limits;
+   bool display_perf_title;
+diff -ruN z3-orig/src/dungeon.c z3/src/dungeon.c
+--- z3-orig/src/dungeon.c	2026-10-02 19:58:23
++++ z3/src/dungeon.c	2026-11-26 15:20:21
+@@ -5701,6 +5701,7 @@
+ 
+ // This doesn't return exactly like the original
+ // Also returns in scratch_0
++uint8 Rando_ChestOpened(int loc, uint8 item);
+ uint8 OpenChestForItem(uint8 tile, int *chest_position) {  // 81eb66
+   static const uint16 kChestOpenMasks[] = { 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000 };
+   if (tile == 0x63)
+@@ -5710,6 +5711,7 @@
+ 
+   uint16 loc = dung_chest_locations[chest_idx], pos, chest_room;
+   uint8 data = 0xff;
++  int chest_loc_id = -1;
+   const uint16 *ptr;
+ 
+   if (loc >= 0x8000) {
+@@ -5739,6 +5741,7 @@
+       chest_room = *(uint16 *)chest_data;
+       if ((chest_room & 0x7fff) == dungeon_room_index && --chest_idx < 0) {
+         data = chest_data[2];
++        chest_loc_id = i / 3;
+         if (chest_room & 0x8000) {
+           if (!(link_bigkey & kUpperBitmasks[cur_palace_index_x2 >> 1])) {
+             dialogue_message_index = 0x7a;
+@@ -5747,7 +5750,7 @@
+           }
+           dung_savegame_state_bits |= kChestOpenMasks[chest_idx_org];
+           OpenBigChest(loc, chest_position);
+-          return data;
++          return Rando_ChestOpened(chest_loc_id, data);
+         } else {
+           dung_savegame_state_bits |= kChestOpenMasks[chest_idx_org];
+           ptr = SrcPtr(0x14A4);
+@@ -5792,7 +5795,7 @@
+             sound_effect_2 = 14;
+ 
+           *chest_position = loc & 0x7fff;
+-          return data;
++          return Rando_ChestOpened(chest_loc_id, data);
+         }
+       }
+     }
+@@ -5825,6 +5828,8 @@
+   byte_7E0B9E = 1;
+ }
+ 
++int Rando_Seeded(int loc);
++uint8 Rando_ChestOpened(int loc, uint8 orig);
+ uint8 OpenMiniGameChest(int *chest_position) {  // 81edab
+   int t;
+   if (minigame_credits == 0) {
+@@ -5838,6 +5843,7 @@
+     return 0xff;
+   }
+   minigame_credits--;
++  bool second_chest = minigame_credits == 0;  // a paid play lets you open two chests
+ 
+   int pos = ((link_y_coord - 4) & 0x1f8) * 8;
+   pos |= ((link_x_coord + 7) & 0x1f8) >> 3;
+@@ -5894,6 +5900,21 @@
+   } else if (BYTE(dungeon_room_index) == 0x18) {
+     t = 0x10 + (t & 0xf);
+     rv = kDungeon_RupeeChestMinigamePrizes[0x10 + (t & 0xf)];
++  } else if (Rando_Seeded(330)) {
++    // Chest Game, as in Archipelago: the second chest of a paid play holds the prize (once), so one payment is enough.
++    // The original heart piece prize is taken out of the random pool, since the seed decides what the prize is.
++    if (second_chest && !(dung_savegame_state_bits & 0x4000)) {
++      dung_savegame_state_bits |= 0x4000;
++      t = 7;
++      rv = Rando_ChestOpened(330, kDungeon_MinigameChestPrizes1[7]);
++    } else {
++      t &= 7;
++      if (t >= 2 && t == r16)
++        t = (t + 1) & 7;
++      if (t == 7)
++        t = 0;
++      rv = kDungeon_MinigameChestPrizes1[t];
++    }
+   } else {
+     t &= 7;
+     if (t >= 2 && t == r16) {
+diff -ruN z3-orig/src/hud.c z3/src/hud.c
+--- z3-orig/src/hud.c	2026-10-02 19:58:23
++++ z3/src/hud.c	2026-11-26 15:20:21
+@@ -561,6 +561,11 @@
+   if (item == kHudItem_Shovel && kNewStyleInventory)
+     return link_item_flute >= 1;
+ 
++  // The old-style bottle slot is backed by link_item_bottle_index, which only gets set once the item menu has
++  // been drawn; check the bottles themselves so L/R switching works before the menu was ever opened.
++  if (item == kHudItem_BottleOld && !kNewStyleInventory)
++    return (link_bottle_info[0] | link_bottle_info[1] | link_bottle_info[2] | link_bottle_info[3]) != 0;
++
+   if (item >= kHudItem_Bottle1)
+     return link_bottle_info[item - kHudItem_Bottle1] != 0;
+ 
+@@ -1507,6 +1512,15 @@
+   if (!(enhanced_features0 & kFeatures0_SwitchLR))
+     return;
+   
++  if (link_item_bottle_index == 0) {
++    for (int i = 0; i < 4; i++) {
++      if (link_bottle_info[i]) {
++        link_item_bottle_index = i + 1;
++        break;
++      }
++    }
++  }
++
+   bool direction;
+   
+   if (filtered_joypad_L & kJoypadL_L && (hud_cur_item_l == 0))
+diff -ruN z3-orig/src/main.c z3/src/main.c
+--- z3-orig/src/main.c	2026-10-02 19:58:23
++++ z3/src/main.c	2026-11-26 15:20:21
+@@ -327,7 +327,7 @@
+     g_config.audio_samples = kDefaultSamples;
+ 
+   // set up SDL
+-  if(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
++  if(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
+     printf("Failed to init SDL: %s\n", SDL_GetError());
+     return 1;
+   }
+diff -ruN z3-orig/src/player.c z3/src/player.c
+--- z3-orig/src/player.c	2026-10-02 19:58:23
++++ z3/src/player.c	2026-11-26 15:20:21
+@@ -2273,7 +2273,7 @@
+ }
+ 
+ void LinkItem_Rod() {  // 879eef
+-  static const uint8 kRodAnimDelays[] = { 3, 3, 5 };
++  static const uint8 kRodAnimDelays[] = { 3, 3, 5, 0 };
+   if (!(button_mask_b_y & 0x40)) {
+     if (is_standing_in_doorway || !CheckYButtonPress())
+       return;
+@@ -2308,7 +2308,7 @@
+ }
+ 
+ void LinkItem_Hammer() {  // 879f7b
+-  static const uint8 kHammerAnimDelays[] = { 3, 3, 16 };
++  static const uint8 kHammerAnimDelays[] = { 3, 3, 16, 0 };
+   if (link_item_in_hand & 0x10)
+     return;
+   if (!(button_mask_b_y & 0x40)) {
+@@ -2346,7 +2346,7 @@
+ }
+ 
+ void LinkItem_Bow() {  // 87a006
+-  static const uint8 kBowDelays[] = { 3, 3, 8 };
++  static const uint8 kBowDelays[] = { 3, 3, 8, 0 };
+ 
+   if (!(button_mask_b_y & 0x40)) {
+     if (is_standing_in_doorway || !CheckYButtonPress())
+@@ -3306,7 +3306,7 @@
+ }
+ 
+ void LinkItem_CaneOfSomaria() {  // 87aec0
+-  static const uint8 kRodAnimDelays[] = { 3, 3, 5 };
++  static const uint8 kRodAnimDelays[] = { 3, 3, 5, 0 };
+   if (!(button_mask_b_y & 0x40)) {
+     if (player_on_somaria_platform || is_standing_in_doorway || !CheckYButtonPress())
+       return;
+@@ -6624,6 +6624,7 @@
+   }
+ }
+ 
++int Rando_DigPrize(int digs, int given);
+ void DiggingGameGuy_AttemptPrizeSpawn() {  // 9dfd5c
+   static const int8 kDiggingGameGuy_Xvel[2] = { -16, 16 };
+   static const int8 kDiggingGameGuy_X[2] = { 0, 19 };
+@@ -6632,19 +6633,25 @@
+   beamos_x_hi[1]++;
+   if (link_y_coord >= 0xb18)
+     return;
++  // When the seed puts an item here, the prize drops on a fixed dig instead of by chance.
++  int rando_prize = Rando_DigPrize(beamos_x_hi[1], beamos_x_hi[0]);
+   int j = GetRandomNumber() & 7;
+   uint8 item_to_spawn;
+-  switch (j) {
+-  case 0: case 1: case 2: case 3:
+-    item_to_spawn = kDiggingGameGuy_Items[j];
+-    break;
+-  case 4:
+-    if (beamos_x_hi[1] < 25 || beamos_x_hi[0] || GetRandomNumber() & 3)
+-      return;
++  if (rando_prize == 1) {
+     item_to_spawn = beamos_x_hi[0] = 0xeb;
+-    break;
+-  default:
+-    return;
++  } else {
++    switch (j) {
++    case 0: case 1: case 2: case 3:
++      item_to_spawn = kDiggingGameGuy_Items[j];
++      break;
++    case 4:
++      if (rando_prize || beamos_x_hi[1] < 25 || beamos_x_hi[0] || GetRandomNumber() & 3)
++        return;
++      item_to_spawn = beamos_x_hi[0] = 0xeb;
++      break;
++    default:
++      return;
++    }
+   }
+   SpriteSpawnInfo info;
+   j = Sprite_SpawnDynamically(4, item_to_spawn, &info); // zelda bug: 4 wtf...
+diff -ruN z3-orig/src/sprite.c z3/src/sprite.c
+--- z3-orig/src/sprite.c	2026-10-02 19:58:23
++++ z3/src/sprite.c	2026-11-26 15:20:21
+@@ -3964,6 +3964,11 @@
+     sprite_N[k] = 0xff;
+ }
+ 
++// Palette bits a sprite type is born with; lets the randomizer draw one pickup's art for another's.
++uint8 Rando_OamFlagsForType(uint8 type) {
++  return kSpriteInit_Flags3[type] & 0xf;
++}
++
+ void SpritePrep_LoadProperties(int k) {  // 8db818
+   SpritePrep_ResetProperties(k);
+   int j = sprite_type[k];
+diff -ruN z3-orig/src/sprite_main.c z3/src/sprite_main.c
+--- z3-orig/src/sprite_main.c	2026-10-02 19:58:23
++++ z3/src/sprite_main.c	2026-11-26 15:20:21
+@@ -8,7 +8,100 @@
+ #include "dungeon.h"
+ #include "player.h"
+ #include "misc.h"
++uint8 Rando_ChestOpened(int loc, uint8 orig);
++uint8 Rando_BossDrop(uint8 orig);
++int Rando_Seeded(int loc);
++int Rando_GiftLoc(void);
++int Rando_KeyDropLoc(void);
++int Rando_GroundIcon(int loc);
++int Rando_GroundArtItem(int loc);
++int Rando_BossLoc(void);
++uint8 Rando_OamFlagsForType(uint8 type);
+ 
++// Draws an item the way the item-received animation does: its tiles go to a shared sprite tile slot (0x24) and the
++// sprite is drawn from there. Lets any item with art show up on the ground, not only the few that have a pickup sprite.
++static void Rando_DrawItemArt(int k, uint8 item) {
++  static uint8 shown = 0xff;
++  uint8 gfx = kReceiveItemGfx[item];
++  if (shown != item || (frame_counter & 31) == 0) {
++    DecodeAnimatedSpriteTile_variable(gfx);
++    shown = item;
++  }
++  if ((sprite_flags2[k] & 0x1f) < 2)
++    sprite_flags2[k] = (sprite_flags2[k] & ~0x1f) | 2;  // the tall items use two slots; takes effect from the next frame
++  PrepOamCoordsRet info;
++  if (Sprite_PrepOamCoordOrDoubleRet(k, &info))
++    return;
++  uint8 pal = kWishPond2_OamFlags[item];
++  if (sign8(pal))
++    pal = 5;
++  OamEnt *oam = GetOamCurPtr();
++  oam->x = info.x;
++  if ((uint16)(info.y + 0x10) < 0x100) {
++    oam->y = info.y;
++    oam->charnum = 0x24;
++    oam->flags = pal * 2 | 0x30;
++  }
++  bytewise_extended_oam[oam - oam_buf] = kReceiveItem_Tab1[item] | (info.x >= 256);
++  if (kReceiveItem_Tab1[item] == 0 && (sprite_flags2[k] & 0x1f) >= 2) {
++    oam++;
++    oam->x = info.x;
++    if ((uint16)(info.y + 0x18) < 0x100) {
++      oam->y = info.y + 8;
++      oam->charnum = 0x34;
++      oam->flags = pal * 2 | 0x30;
++    }
++    bytewise_extended_oam[oam - oam_buf] = (info.x >= 256);
++  }
++}
++
++static void Rando_DrawGroundItem(int k, int loc);
++
++// The torch and cage keys draw as the item the seed put there.
++static void Rando_DrawBonkItem(int k, int loc) {
++  if (Rando_GroundIcon(loc) == -1) {   // the seed put a heart piece or a heart container here: draw the heart piece
++    uint8 type = sprite_type[k], flags = sprite_oam_flags[k];
++    sprite_type[k] = 0xeb;
++    sprite_oam_flags[k] = Rando_OamFlagsForType(0xeb);
++    SpriteDraw_SingleLarge(k);
++    sprite_type[k] = type;
++    sprite_oam_flags[k] = flags;
++  } else {
++    Rando_DrawGroundItem(k, loc);
++  }
++}
++
++// Draws a ground pickup as the item the seed put there (rupees, bombs, keys...). Other items keep the heart piece
++// art in a different palette so they do not pass for a real heart piece.
++static void Rando_DrawGroundItem(int k, int loc) {
++  int icon = loc >= 0 ? Rando_GroundIcon(loc) : -1;
++  if (icon == -1) {
++    SpriteDraw_SingleLarge(k);
++    return;
++  }
++  uint8 type = sprite_type[k], flags = sprite_oam_flags[k], gfx = sprite_graphics[k];
++  if (icon >= 0) {
++    sprite_type[k] = icon;
++    sprite_oam_flags[k] = Rando_OamFlagsForType(icon);
++    sprite_graphics[k] = 0;
++    SpriteDraw_AbsorbableTransient(k, false);
++  } else {
++    int item = Rando_GroundArtItem(loc);
++    uint8 gfx = item >= 0 && item < 76 ? kReceiveItemGfx[item] : 0xff;
++    // Swords and shields (and anything without art) borrow Link's own gear tiles, so they keep the recoloured heart piece.
++    if (item >= 0 && item < 76 && gfx != 0xff && gfx != 6 && gfx != 0x18 && gfx != 0x20 && gfx != 0x2d && gfx != 0x2e) {
++      Rando_DrawItemArt(k, item);
++    } else {
++      sprite_oam_flags[k] = (flags & ~0x0e) | 0x08;
++      SpriteDraw_SingleLarge(k);
++    }
++  }
++  sprite_type[k] = type;
++  sprite_oam_flags[k] = flags;
++  sprite_graphics[k] = gfx;
++}
++int Rando_HeartPieceLoc(int x_hi);
++
+ #define byte_7FFE01 (*(uint8*)(g_ram+0x1FE01))
+ static const int8 kSpriteKeese_Tab2[16] = {0, 8, 11, 14, 16, 14, 11, 8, 0, -8, -11, -14, -16, -14, -11, -8};
+ static const int8 kSpriteKeese_Tab3[16] = {-16, -14, -11, -8, 0, 8, 11, 14, 16, 14, 11, 8, 0, -9, -11, -14};
+@@ -2127,7 +2220,7 @@
+     if (!sprite_delay_main[k]) {
+       save_ow_event_info[BYTE(overworld_screen_index)] |= 0x40;
+       item_receipt_method = 0;
+-      Link_ReceiveItem(1, 0);
++      Link_ReceiveItem(Rando_ChestOpened(308, 1), 0);
+       savegame_map_icons_indicator = 5;
+       link_unk_master_sword = 0;
+       sprite_ai_state[k] = 5;
+@@ -5730,7 +5823,7 @@
+     break;
+   case 1:  // GiveSwordAndShield
+     item_receipt_method = 0;
+-    Link_ReceiveItem(0, 0);
++    Link_ReceiveItem(Rando_ChestOpened(311, 0), 0);
+     sprite_ai_state[k]++;
+     sprite_graphics[k] = 1;
+     which_starting_point = 3;
+@@ -6192,7 +6285,7 @@
+     break;
+   case 2:  // giving
+     item_receipt_method = 0;
+-    Link_ReceiveItem(0x16, 0);
++    Link_ReceiveItem(Rando_ChestOpened(301, 0x16), 0);
+     sram_progress_indicator_3 |= 2;
+     link_rupees_goal -= 100;
+     sprite_ai_state[k] = 0;
+@@ -6384,7 +6477,7 @@
+   if (Sprite_CheckDamageToLink_same_layer(k)) {
+     sprite_state[k] = 0;
+     item_receipt_method = 0;
+-    Link_ReceiveItem(0x29, 0);
++    Link_ReceiveItem(Rando_ChestOpened(300, 0x29), 0);
+   } else if ((frame_counter & 0x1f) == 0) {
+     sprite_oam_flags[k] ^= 0x40;
+   }
+@@ -6427,7 +6520,7 @@
+ 
+   if (BYTE(dungeon_room_index2) == 6 && !sprite_z[k])
+     SpriteDraw_WaterRipple_WithOamAdjust(k);
+-  SpriteDraw_SingleLarge(k);
++  Rando_DrawGroundItem(k, sprite_A[k] ? Rando_BossLoc() : -1);
+   if (Sprite_ReturnIfInactive(k))
+     return;
+   sprite_z_vel[k] -= 2;
+@@ -6448,7 +6541,7 @@
+   sprite_state[k] = 0;
+   if (sprite_A[k]) {
+     item_receipt_method = 2;
+-    Link_ReceiveItem(0x3e, 0);
++    Link_ReceiveItem(Rando_BossDrop(0x3e), 0);
+     dung_savegame_state_bits |= 0x8000;
+     return;
+   }
+@@ -6461,6 +6554,22 @@
+     dung_savegame_state_bits |= (sprite_x_hi[k] & 1) ? 0x2000 : 0x4000;
+ }
+ 
++// Test rooms: drops a heart piece next to Link, so the spot's randomized item can be seen and collected anywhere.
++void Rando_SpawnTestHeart(void) {
++  SpriteSpawnInfo info;
++  int j = Sprite_SpawnDynamically(4, 0xeb, &info);
++  if (j < 0)
++    return;
++  sprite_x_vel[j] = 0;
++  sprite_y_vel[j] = 0;
++  sprite_z_vel[j] = 24;
++  sprite_stunned[j] = 255;
++  sprite_delay_aux4[j] = 48;
++  Sprite_SetX(j, (link_x_coord + 16) & ~0xf);
++  Sprite_SetY(j, (link_y_coord + 22) & ~0xf);
++  sprite_floor[j] = link_is_on_lower_level;
++}
++
+ void Sprite_HeartPiece(int k) {  // 85f020
+   static const uint16 kHeartPieceMsg[4] = {0x158, 0x155, 0x156, 0x157};
+   if (!sprite_ai_state[k]) {
+@@ -6469,7 +6578,7 @@
+     if (!sprite_state[k])
+       return;
+   }
+-  SpriteDraw_SingleLarge(k);
++  Rando_DrawGroundItem(k, Rando_HeartPieceLoc(sprite_x_hi[k]));
+   if (Sprite_ReturnIfInactive(k))
+     return;
+   if (Sprite_CheckIfLinkIsBusy())
+@@ -6490,6 +6599,16 @@
+   if (sprite_delay_aux4[k] || !Sprite_CheckDamageToLink_same_layer(k))
+     return;
+ 
++  int rando_loc = Rando_HeartPieceLoc(sprite_x_hi[k]);
++  if (rando_loc >= 0) {
++    // Randomized: hand out whatever the seed put here (a heart piece goes through the normal item flow).
++    Link_CancelDash();
++    item_receipt_method = 0;
++    Link_ReceiveItem(Rando_ChestOpened(rando_loc, 0x17), 0);
++    sprite_state[k] = 0;
++    HeartUpgrade_SetObtainedFlag(k);
++    return;
++  }
+   link_heart_pieces = link_heart_pieces + 1 & 3;
+   if (link_heart_pieces == 0) {
+     Link_CancelDash();
+@@ -6543,7 +6662,7 @@
+     break;
+   case 2:  // grant boots
+     item_receipt_method = 0;
+-    Link_ReceiveItem(0x4b, 0);
++    Link_ReceiveItem(Rando_ChestOpened(302, 0x4b), 0);
+     sprite_ai_state[k] = 3;
+     savegame_map_icons_indicator = 3;
+     break;
+@@ -6790,7 +6909,7 @@
+     return;
+   Link_CancelDash();
+   item_receipt_method = 0;
+-  Link_ReceiveItem(0xd, 0);
++  Link_ReceiveItem(Rando_ChestOpened(313, 0xd), 0);
+   sprite_state[k] = 0;
+ }
+ 
+@@ -6974,7 +7093,11 @@
+ }
+ 
+ void Sprite_BonkKey(int k) {  // 85fc04
+-  Sprite_DrawThinAndTall(k);
++  int rando_loc = Rando_KeyDropLoc();
++  if (rando_loc >= 0)
++    Rando_DrawBonkItem(k, rando_loc);
++  else
++    Sprite_DrawThinAndTall(k);
+   if (Sprite_ReturnIfInactive(k))
+     return;
+   if (Sprite_CheckDamageToLink_same_layer(k))
+@@ -7006,7 +7129,12 @@
+       sprite_floor[k] = link_is_on_lower_level;
+     break;
+   case 3:  // give to player
+-    link_num_keys++;
++    if (rando_loc >= 0) {
++      item_receipt_method = 0;
++      Link_ReceiveItem(Rando_ChestOpened(rando_loc, 0x24), 0);
++    } else {
++      link_num_keys++;
++    }
+     sprite_state[k] = 0;
+     dung_savegame_state_bits |= (sprite_die_action[k] ? 0x2000 : 0x4000);
+     SpriteSfx_QueueSfx3WithPan(k, 0x2f);
+@@ -7050,7 +7178,7 @@
+   case 3:  // give to player
+     Link_CancelDash();
+     item_receipt_method = 0;
+-    Link_ReceiveItem(0x1d, 0);
++    Link_ReceiveItem(Rando_ChestOpened(306, 0x1d), 0);
+     sprite_state[k] = 0;
+     break;
+   }
+@@ -9919,7 +10047,7 @@
+     break;
+   case 2:  // grant shovel
+     item_receipt_method = 0;
+-    Link_ReceiveItem(0x13, 0);
++    Link_ReceiveItem(Rando_ChestOpened(309, 0x13), 0);
+     sprite_ai_state[k] = 0;
+     break;
+   case 3:  // wait for music
+@@ -10181,7 +10309,7 @@
+     sprite_ai_state[k] = 0;
+     sprite_ai_state[sprite_E[k]] = 0;
+     item_receipt_method = 0;
+-    Link_ReceiveItem(2, 0);
++    Link_ReceiveItem(Rando_ChestOpened(303, 2), 0);
+     sram_progress_indicator_3 &= ~0x80;
+     break;
+   case 7:  //
+@@ -10433,7 +10561,7 @@
+     break;
+   case 2:  // grant
+     item_receipt_method = 0;
+-    Link_ReceiveItem(0x21, 0);
++    Link_ReceiveItem(Rando_ChestOpened(304, 0x21), 0);
+     flag_is_link_immobilized = 0;
+     sprite_ai_state[k] = 3;
+     break;
+@@ -10645,7 +10773,7 @@
+         sprite_ai_state[k] = 2;
+       } else {
+         item_receipt_method = 0;
+-        Link_ReceiveItem(0x16, 0);
++        Link_ReceiveItem(Rando_ChestOpened(315, 0x16), 0);
+         sram_progress_indicator_3 |= 0x10;
+         sprite_ai_state[k] = 4;
+         follower_indicator = 0;
+@@ -10735,7 +10863,7 @@
+     sprite_graphics[k] = 1;
+     save_ow_event_info[BYTE(overworld_screen_index)] |= 0x20;
+     item_receipt_method = 0;
+-    Link_ReceiveItem(0x16, 0);
++    Link_ReceiveItem(Rando_ChestOpened(305, 0x16), 0);
+     sram_progress_indicator_3 |= 1;
+     break;
+   case 3:  // back to sleep
+@@ -11107,7 +11235,12 @@
+       Palette_Restore_BG_And_HUD();
+       flag_update_cgram_in_nmi++;
+       sprite_ai_state[k]++;
+-      link_magic_consumption = 1;
++      if (Rando_Seeded(314)) {
++        item_receipt_method = 0;
++        Link_ReceiveItem(Rando_ChestOpened(314, 0x4e), 0);
++      } else {
++        link_magic_consumption = 1;
++      }
+       Hud_RefreshIcon();
+     } else if (sprite_delay_aux1[k] == 0x10) {
+       intro_times_pal_flash = 0x10;
+@@ -18189,7 +18322,7 @@
+     if (!submodule_index && Sprite_CheckDamageToLink_same_layer(k)) {
+       sprite_state[k] = 0;
+       item_receipt_method = 0;
+-      Link_ReceiveItem(sprite_A[k], 0);
++      Link_ReceiveItem(Rando_ChestOpened(sprite_A[k] == 0x1e ? 312 : 310, sprite_A[k]), 0);
+     }
+   }
+   if (sprite_delay_aux3[k])
+@@ -24679,7 +24812,7 @@
+     case 0:  // grant mirror
+       sprite_ai_state[k]++;
+       item_receipt_method = 0;
+-      Link_ReceiveItem(0x1a, 0);
++      Link_ReceiveItem(Rando_ChestOpened(307, 0x1a), 0);
+       which_starting_point = 1;
+       OldMan_EnableCutscene();
+       sprite_delay_main[k] = 48;
+@@ -25068,7 +25201,7 @@
+     if (!(dung_savegame_state_bits & 0x4000)) {
+       dung_savegame_state_bits |= 0x4000;
+       sprite_ai_state[k] = 2;
+-      ShopItem_HandleReceipt(k, 0x46);
++      ShopItem_HandleReceipt(k, Rando_ChestOpened(Rando_GiftLoc(), 0x46));
+     } else {
+       sprite_ai_state[k] = 0;
+     }
+diff -ruN z3-orig/src/zelda_rtl.c z3/src/zelda_rtl.c
+--- z3-orig/src/zelda_rtl.c	2026-10-02 19:58:23
++++ z3/src/zelda_rtl.c	2026-11-26 15:23:16
+@@ -1,5 +1,6 @@
+ #include "zelda_rtl.h"
+ #include "variables.h"
++#include "config.h"
+ #include "misc.h"
+ #include "nmi.h"
+ #include "poly.h"
+@@ -137,13 +138,37 @@
+   c->rep_count--;
+ }
+ 
++// Widescreen side space across room and screen scrolls. While the next room or screen is uploaded, parts of the tilemap
++// outside the window hold the wrong thing, so what the side strips showed is kept as pixels and shown in their place.
++static int ramp, rest_h, rest_l, rest_r, vert_ramp = -1, vert_frames;
++static int ghost_hold_l, ghost_fade_l, ghost_hold_r, ghost_fade_r;
++
++static void GhostStep(int *hold, int *fade) {
++  if (*hold > 0)
++    (*hold)--;
++  else if (*fade > 0)
++    (*fade)--;
++}
++
+ static void ConfigurePpuSideSpace() {
+   // Let PPU impl know about the maximum allowed extra space on the sides and bottom
+   int extra_right = 0, extra_left = 0, extra_bottom = 0;
+ //  printf("main %d, sub %d  (%d, %d, %d)\n", main_module_index, submodule_index, BG2HOFS_copy2, room_bounds_x.v[2 | (quadrant_fullsize_x >> 1)], quadrant_fullsize_x >> 1);
++  Ppu *ppu = g_zenv.ppu;
+   int mod = main_module_index;
+   if (mod == 14)
+     mod = saved_module_for_menu;
++  // The red dying animation still shows the world it happened in, so give it the same side space.
++  if (mod == 18 && submodule_index < 5)
++    mod = player_is_indoors ? 7 : 9;
++  static int prev_mod;
++  if (mod != prev_mod || (mod != 7 && mod != 9)) {
++    ramp = 0;
++    ghost_hold_l = ghost_fade_l = ghost_hold_r = ghost_fade_r = 0;
++    vert_ramp = -1;
++    ppu->ghostCapture = ppu->ghostValid = 0;
++  }
++  prev_mod = mod;
+   if (mod == 9) {
+     if (main_module_index == 14 && submodule_index == 7 && overworld_map_state >= 4) {
+       // World map
+@@ -154,10 +179,33 @@
+       extra_left = BG2HOFS_copy2 - ow_scroll_vars0.xstart;
+       extra_right = ow_scroll_vars0.xend - BG2HOFS_copy2;
+       extra_bottom = ow_scroll_vars0.yend - BG2VOFS_copy2;
++      // Scrolling to the next screen: the tilemap holds both screens, but the bounds only switch to the new one when
++      // the scroll ends, and the new screen's stripes then overwrite the old one's far edge. So the old screen stays
++      // visible on the trailing side while it scrolls, and what was on show is kept as pixels and faded out after.
++      static int ow_end_frames;
++      bool scrolling = overworld_screen_transition >= 2 &&
++                       (submodule_index == 6 || (submodule_index == 7 && ++ow_end_frames <= 2));
++      if (submodule_index != 7)
++        ow_end_frames = 0;
++      if (scrolling) {
++        if (ramp == 0)
++          ppu->ghostValid = 0;
++        ramp = IntMin(ramp + 4, kPpuExtraLeftRight);
++        extra_left = overworld_screen_transition == 2 ? ramp : kPpuExtraLeftRight;
++        extra_right = overworld_screen_transition == 2 ? kPpuExtraLeftRight : ramp;
++        ppu->ghostCapture = 3;
++        ghost_hold_l = ghost_hold_r = 4, ghost_fade_l = ghost_fade_r = 16;
++      } else {
++        ramp = 0;
++        ppu->ghostCapture = 0;
++        GhostStep(&ghost_hold_l, &ghost_fade_l);
++        GhostStep(&ghost_hold_r, &ghost_fade_r);
++      }
+     }
+   } else if (mod == 7) {
+     // indoors, except when the light cone is in use
+-    if (!(hdr_dungeon_dark_with_lantern && TS_copy != 0)) {
++    bool lit = !(hdr_dungeon_dark_with_lantern && TS_copy != 0);
++    if (lit) {
+       int qm = quadrant_fullsize_x >> 1;
+       extra_left = IntMax(BG2HOFS_copy2 - room_bounds_x.v[qm], 0);
+       extra_right = IntMax(room_bounds_x.v[qm + 2] - BG2HOFS_copy2, 0);
+@@ -165,17 +213,116 @@
+ 
+     int qy = quadrant_fullsize_y >> 1;
+     extra_bottom = IntMax(room_bounds_y.v[qy + 2] - BG2VOFS_copy2, 0);
+-  } else if (mod == 20 || mod == 0 || mod == 1) {
++    // Walking through a side door scrolls to the next room. The next room is uploaded over the tilemap in pieces, and
++    // the bounds above describe it from the first step, so the old room's far strips and the new room's unloaded
++    // strips both read the wrong tiles. Keep a picture of the strips while they are right and show that instead.
++    bool horizontal = lit && submodule_index == 2 && overworld_screen_transition >= 2;
++    bool vertical = lit && submodule_index == 2 && overworld_screen_transition < 2;
++    int ss = subsubmodule_index;
++    int trailing_is_right = overworld_screen_transition == 3;  // scrolling left: the old room is on the right
++    if (submodule_index == 0) {
++      rest_h = BG2HOFS_copy2, rest_l = IntMin(extra_left, ppu->extraLeftRight), rest_r = IntMin(extra_right, ppu->extraLeftRight);
++      ramp = 0;
++      // Only keep new pictures while an old one is not still fading.
++      ppu->ghostCapture = (ghost_fade_l == 0 && ghost_fade_r == 0) ? 3 : 0;
++      if (ppu->ghostCapture)
++        ppu->ghostValid = 0;
++      GhostStep(&ghost_hold_l, &ghost_fade_l);
++      GhostStep(&ghost_hold_r, &ghost_fade_r);
++    } else if (vertical && ss < 13) {
++      // Scrolling to the room above or below. Until the scroll starts the screen still shows only the old room, so its
++      // side strips are good and close up progressively; once the scroll starts the sides of the new room are not
++      // uploaded yet and show whatever the tilemap held, so they stay shut until it is in.
++      if (vert_ramp < 0)
++        vert_frames = 0;
++      vert_frames++;
++      if (ss < 8) {
++        extra_left = IntMax(rest_l - 8 * vert_frames, 0);
++        extra_right = IntMax(rest_r - 8 * vert_frames, 0);
++      } else {
++        extra_left = extra_right = 0;
++      }
++      ppu->ghostCapture = 0;
++      ghost_fade_l = ghost_fade_r = 0;
++      vert_ramp = 0;
++    } else if (horizontal && ss < 8) {
++      // Loading: nothing outside the window can be trusted. The leading side's old strip fades out, the trailing
++      // side's stays until the scroll uncovers real tiles.
++      extra_left = extra_right = 0;
++      ramp = 0;
++      ppu->ghostCapture = 0;
++      int lead = IntMax(16 - 2 * ss, 0);
++      ghost_hold_l = ghost_hold_r = 8;
++      ghost_fade_l = trailing_is_right ? lead : 16;
++      ghost_fade_r = trailing_is_right ? 16 : lead;
++    } else if (horizontal && ss == 8) {
++      int qm = quadrant_fullsize_x >> 1;
++      int16 h = BG2HOFS_copy2, nl = room_bounds_x.v[qm], nr = room_bounds_x.v[qm + 2];
++      ramp = IntMin(ramp + 4, kPpuExtraLeftRight);
++      int dist = IntMax((int16)(h - rest_h), (int16)(rest_h - h));
++      // What the scroll has uncovered of the old room is real; the new room's part may only reach as far ahead as the
++      // scroll has got, and closes up again as the window reaches the end of the half that is loaded.
++      int trailing = IntMin(dist, kPpuExtraLeftRight);
++      int ahead = IntMin(IntMin(ramp, IntMax(dist - 12, 0)), IntMax(256 - dist, 0));
++      if (trailing_is_right) {
++        extra_left = IntMin(IntMax((int16)(h - nl), 0), ahead);
++        extra_right = trailing;
++      } else {
++        extra_right = IntMin(IntMax((int16)(nr - h), 0), ahead);
++        extra_left = trailing;
++      }
++      ppu->ghostCapture = 3;
++      ghost_hold_l = ghost_hold_r = 6;
++      ghost_fade_l = trailing_is_right ? 0 : 16;
++      ghost_fade_r = trailing_is_right ? 16 : 0;
++    } else if (horizontal) {
++      // Scroll done, the rest of the new room is still being uploaded. That side stays shut until it is there; the old
++      // room's strip fades out in its place.
++      ppu->ghostCapture = 0;
++      ramp = 0;
++      if (ss < 13) {
++        if (trailing_is_right)
++          extra_left = 0, extra_right = 0;
++        else
++          extra_right = 0, extra_left = 0;
++      }
++      if (trailing_is_right)
++        ghost_fade_l = 0;
++      else
++        ghost_fade_r = 0;
++      GhostStep(&ghost_hold_l, &ghost_fade_l);
++      GhostStep(&ghost_hold_r, &ghost_fade_r);
++    } else {
++      ramp = 0;
++      ppu->ghostCapture = 0;
++      GhostStep(&ghost_hold_l, &ghost_fade_l);
++      GhostStep(&ghost_hold_r, &ghost_fade_r);
++    }
++    if (vert_ramp >= 0 && !(vertical && ss < 13)) {
++      vert_ramp += 4;
++      extra_left = IntMin(extra_left, vert_ramp), extra_right = IntMin(extra_right, vert_ramp);
++      if (vert_ramp >= kPpuExtraLeftRight)
++        vert_ramp = -1;
++    }
++  } else if (mod == 20 || mod == 0 || mod == 1 || (mod == 18 && submodule_index >= 5)) {
++    // (game over: the screen has faded to black by sub-module 5, so there is nothing to mis-draw on the sides)
+     extra_left = kPpuExtraLeftRight, extra_right = kPpuExtraLeftRight;
+     extra_bottom = 16;
+   }
+-  PpuSetExtraSideSpace(g_zenv.ppu, extra_left, extra_right, extra_bottom);
++  ppu->ghostFadeL = ghost_fade_l;
++  ppu->ghostFadeR = ghost_fade_r;
++  PpuSetExtraSideSpace(ppu, extra_left, extra_right, extra_bottom);
+ }
+ 
+ void ZeldaDrawPpuFrame(uint8 *pixel_buffer, size_t pitch, uint32 render_flags) {
+   SimpleHdma hdma_chans[2];
+ 
+   PpuBeginDrawing(g_zenv.ppu, pixel_buffer, pitch, render_flags);
++  // Also on the game over screen (module 18) and while a message or potion is shown (module 14): the text boxes start below the HUD lines, so they are not split.
++  bool hud_visible = main_module_index == 7 || main_module_index == 9 || main_module_index == 18 ||
++      (main_module_index == 14 && (submodule_index == 2 || submodule_index == 4 || submodule_index == 8 || submodule_index == 9));
++  g_zenv.ppu->hudSplit = g_config.wide_hud && hud_visible;
++  g_zenv.ppu->winExtend = main_module_index == 18 && submodule_index < 5;
+ 
+   dma_startDma(g_zenv.dma, HDMAEN_copy, true);
+ 
+@@ -214,6 +361,7 @@
+     SimpleHdma_DoLine(&hdma_chans[0]);
+     SimpleHdma_DoLine(&hdma_chans[1]);
+   }
++
+ }
+ 
+ void HdmaSetup(uint32 addr6, uint32 addr7, uint8 transfer_unit, uint8 reg6, uint8 reg7, uint8 indirect_bank) {
+@@ -684,6 +832,7 @@
+ }
+ #endif
+ 
++void Rando_Tick(void);
+ bool ZeldaRunFrame(int inputs) {
+ 
+   // Avoid up/down and left/right from being pressed at the same time
+@@ -725,6 +874,9 @@
+       }
+     }
+   }
++
++  if (!is_replay)
++    Rando_Tick();
+ 
+   int run_what;
+   if (g_ram[kRam_BugsFixed] < kBugFix_PolyRenderer) {
