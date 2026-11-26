@@ -108,6 +108,7 @@ def room_flow(ann, bob, cat):
     assert len(sa["locations"]) == ALL and all(0 <= int(k) < 168 or int(k) in REDIRECTED_IDS.values() for k in sa["locations"])
     foreign = [int(k) for k, v in sa["locations"].items() if v["owner"] == 2]
     loc = foreign[0]; want = sa["locations"][str(loc)]
+    wa.send_json({"type": "playing"})
     wa.send_json({"type": "check", "loc": loc}); wa.send_json({"type": "check", "loc": loc})
     got = None
     while got is None:
@@ -118,6 +119,8 @@ def room_flow(ann, bob, cat):
     while True:
         m = wb.receive_json()
         if m["type"] == "items": assert len(m["items"]) == 1; break
+    live = c.get("/api/me/games", headers=H(ann)).json()[0]
+    assert live["playing"] == ["Ann"], live["playing"]
     ca.__exit__(None, None, None); cb.__exit__(None, None, None)
 
     pub = c.get(f"/api/rooms/{code}", headers=H(cat)).json()
@@ -135,6 +138,7 @@ def room_flow(ann, bob, cat):
     sp = c.get(f"/api/rooms/{code}/spoiler", headers=H(ann)).json()
     assert len(sp["players"]) == 3 and sp["playthrough"] and sp["playthrough"][0]["entries"][0]["player"] in ("Ann", "Bob", "cat")
     games = c.get("/api/me/games", headers=H(ann)).json()
+    assert games[0]["playing"] == [], "leaving the room stops counting as playing"
     assert games[0]["code"] == code and games[0]["checks"] == 1 and games[0]["total"] == ALL and games[0]["is_host"]
     pr = games[0]["progress"]
     need = sum(len(s["entries"]) for s in sp["playthrough"]) + 3

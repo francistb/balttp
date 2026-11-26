@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -407,12 +408,17 @@ async def room_socket(ws: WebSocket, code: str):
             elif kind == "goal":
                 if rooms.record_goal(room, conn.pid):
                     await hub.broadcast(code, {"type": "refresh"})
+            elif kind == "playing":
+                rooms.alive[(code, conn.pid)] = time.time()
             elif kind == "snapshot" and isinstance(msg.get("mem"), list) and len(msg["mem"]) <= 512:
+                rooms.alive[(code, conn.pid)] = time.time()
                 rooms.snaps[(code, conn.pid)] = msg["mem"]
                 await hub.broadcast(code, {"type": "snapshot", "pid": conn.pid, "mem": msg["mem"]}, skip=conn.id)
     except (WebSocketDisconnect, ValueError):
         pass
     finally:
+        if conn.kind == "p":
+            rooms.alive.pop((code, conn.pid), None)
         hub.remove(code, conn)
         await hub.broadcast(code, {"type": "peer", "id": conn.id, "kind": conn.kind, "name": conn.name, "online": False})
 

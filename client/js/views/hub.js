@@ -56,6 +56,7 @@ export function mount(view) {
     return `<div class="card stack">
       <div class="row"><h2 style="flex:1">${esc(g.code)}</h2><span class="badge ${esc(g.status)}">${esc(statusLabel[g.status] || g.status)}</span></div>
       <div class="muted">${esc(g.players.join(', '))}</div>
+      ${g.playing?.length ? `<div class="live"><i class="dot on"></i>${esc(g.playing.join(', '))} ${g.playing.length === 1 ? 'is' : 'are'} playing now</div>` : ''}
       ${g.total ? `<div class="bar"><div style="width:${pct}%"></div></div><div class="muted">Game progress ${pct}% · ${chestIcon} ${g.checks}/${g.total} · ${ago(g.last)}</div>` : `<div class="muted">Host: ${esc(g.host)}</div>`}
       <button data-open="${esc(g.code)}">${g.status === 'started' ? 'Resume' : 'Open'}</button>
     </div>`;

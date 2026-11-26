@@ -321,6 +321,8 @@ export async function mount(view, { code }) {
       overlay('');
       startGamepad(() => app.profile.prefs);
       timers.push(setInterval(snapshot, 1000));
+      timers.push(setInterval(() => send({ type: 'playing' }), 5000));
+      send({ type: 'playing' });
       timers.push(setInterval(grabIcons, 2000));
       startMesh();
     } catch (e) { toastErr(e); showReady(); }

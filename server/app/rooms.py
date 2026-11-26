@@ -43,6 +43,7 @@ class Rooms:
         self._lock = threading.Lock()
         self.rooms: Dict[str, dict] = {r["code"]: json.loads(r["doc"]) for r in db.all("SELECT code, doc FROM rooms")}
         self.snaps: Dict[tuple, list] = {}
+        self.alive: Dict[tuple, float] = {}  # last time a player's running game reported in
 
     def save(self, room: dict):
         self.db.run("INSERT OR REPLACE INTO rooms (code, doc, updated) VALUES (?,?,?)",
@@ -153,6 +154,14 @@ class Rooms:
         self.save(room)
         return player["options"]
 
+    PLAYING_WINDOW = 20
+
+    def playing(self, room: dict) -> List[str]:
+        """Names of the players whose game is running right now (the browser reports in every few seconds)."""
+        now = time.time()
+        return [p["name"] for pid, p in room["players"].items()
+                if now - self.alive.get((room["code"], int(pid)), 0) <= self.PLAYING_WINDOW]
+
     def games_for(self, profile: dict) -> List[dict]:
         out = []
         for m in self.db.all("SELECT code, pid FROM members WHERE profile_id=?", (profile["id"],)):
@@ -165,6 +174,7 @@ class Rooms:
                 "code": room["code"], "status": room["status"],
                 "host": room["players"][str(room["host"])]["name"], "is_host": self.is_host(room, profile),
                 "players": [p["name"] for p in room["players"].values()],
+                "playing": self.playing(room) if room["status"] == "started" else [],
                 "checks": len(me["checks"]) if me else 0, "total": total,
                 "progress": {k: v for k, v in self.progress(room).items() if k != "players"},
                 "last": room["log"][-1]["t"] if room["log"] else room["created"],
