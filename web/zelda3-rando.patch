@@ -1,6 +1,6 @@
 diff -ruN z3-orig/snes/ppu.c z3/snes/ppu.c
 --- z3-orig/snes/ppu.c	2026-10-02 19:58:23
-+++ z3/snes/ppu.c	2026-11-27 22:16:42
++++ z3/snes/ppu.c	2026-11-27 23:20:22
 @@ -213,26 +213,35 @@
    // There are at most 5 windows.
    // Algorithm from Snes9x
@@ -166,7 +166,7 @@ diff -ruN z3-orig/snes/ppu.c z3/snes/ppu.c
  static void ppu_handlePixel(Ppu* ppu, int x, int y) {
 diff -ruN z3-orig/snes/ppu.h z3/snes/ppu.h
 --- z3-orig/snes/ppu.h	2026-10-02 19:58:23
-+++ z3/snes/ppu.h	2026-11-27 22:16:42
++++ z3/snes/ppu.h	2026-11-27 23:20:22
 @@ -81,6 +81,9 @@
    uint8_t fixedColorR, fixedColorG, fixedColorB;
    // settings
@@ -179,7 +179,7 @@ diff -ruN z3-orig/snes/ppu.h z3/snes/ppu.h
  
 diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
 --- z3-orig/src/ancilla.c	2026-10-02 19:58:23
-+++ z3/src/ancilla.c	2026-11-27 22:26:01
++++ z3/src/ancilla.c	2026-11-27 23:32:17
 @@ -11,6 +11,8 @@
  #include "dungeon.h"
  #include "sprite_main.h"
@@ -189,7 +189,7 @@ diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
  
  static const uint8 kAncilla_Pflags[68] = {
    0,    8,  0xc, 0x10, 0x10,    4, 0x10, 0x18,    8,    8,    8,    0, 0x14, 0, 0x10, 0x28,
-@@ -2335,6 +2337,24 @@
+@@ -2335,6 +2337,51 @@
    Ancilla_SetOam(GetOamCurPtr(), pt.x, pt.y, kBlastWallFireball_Char[blastwall_var12[k] & 8 ? 0 : blastwall_var12[k] & 4 ? 1 : 2], 0x22, 0);
  }
  
@@ -211,10 +211,37 @@ diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
 +  }
 +}
 +
++// The carved slab at the Misery Mire and Turtle Rock entrances shows the vanilla medallion (Ether, Quake). When the seed asks
++// for another one, put that medallion's item art on the slab instead; it covers the carved glyph, a small pattern in a
++// 32x32 black box whose centre is the entrance trigger point.
++void Rando_DrawMedallionMarks(void) {
++  if (player_is_indoors)
++    return;
++  int screen = BYTE(overworld_screen_index);
++  int dungeon = screen == 0x70 ? 0 : screen == 0x47 ? 1 : -1;
++  if (dungeon < 0 || (save_ow_event_info[screen] & 0x20))
++    return;
++  int need = Rando_MedallionNeeded(dungeon);
++  if (need == (dungeon == 0 ? 2 : 3))
++    return;
++  static const uint16 kX[2] = {0x130, 0xF10}, kY[2] = {0xD00, 0x107};
++  uint8 item = need == 1 ? 0x0f : need == 2 ? 0x10 : 0x11;
++  DecodeAnimatedSpriteTile_variable(kReceiveItemGfx[item]);
++  uint16 x = kX[dungeon] - 8 - BG2HOFS_copy2, y = kY[dungeon] - 8 - BG2VOFS_copy2;
++  Ancilla_AllocateOamFromRegion_B_or_E(8);
++  OamEnt *oam = GetOamCurPtr();
++  uint8 pal = kWishPond2_OamFlags[item];
++  if (sign8(pal))
++    pal = 5;
++  Ancilla_SetOam(oam, x, y, 0x24, pal * 2 | 0x30, kReceiveItem_Tab1[item]);
++  if (kReceiveItem_Tab1[item] == 0)
++    Ancilla_SetOam(oam + 1, x, y + 8, 0x34, pal * 2 | 0x30, 0);
++}
++
  void Ancilla18_EtherSpell(int k) {  // 88aaa0
    if (submodule_index)
      return;
-@@ -2476,11 +2496,7 @@
+@@ -2476,11 +2523,7 @@
    link_cant_change_direction = 0;
    flag_unk1 = 0;
  
@@ -227,7 +254,7 @@ diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
  
    if (link_player_handler_state != kPlayerState_ReceivingEther) {
      link_player_handler_state = kPlayerState_Ground;
-@@ -2784,6 +2800,7 @@
+@@ -2784,6 +2827,7 @@
    step_counter_for_spin_attack = 0;
    link_cant_change_direction = 0;
    flag_unk1 = 0;
@@ -235,7 +262,7 @@ diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
    if (link_player_handler_state != kPlayerState_ReceivingBombos) {
      link_player_handler_state = kPlayerState_Ground;
      link_delay_timer_spin_attack = 0;
-@@ -2861,11 +2878,7 @@
+@@ -2861,11 +2905,7 @@
    flag_unk1 = 0;
    bg1_x_offset = 0;
    bg1_y_offset = 0;
@@ -248,7 +275,7 @@ diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
    button_mask_b_y = button_b_frames ? (joypad1H_last & 0x80) : 0;
    link_speed_setting = 0;
    byte_7E0325 = 0;
-@@ -3475,6 +3488,8 @@
+@@ -3475,6 +3515,8 @@
      else
        msg = kReceiveItemMsgs[ancilla_item_to_link[k]];
    }
@@ -257,7 +284,7 @@ diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
    if (msg != -1) {
      dialogue_message_index = msg;
      if (msg == 0x70)
-@@ -3768,7 +3783,7 @@
+@@ -3768,7 +3810,7 @@
          link_player_handler_state = 0;
        }
        item_receipt_method = 3;
@@ -266,7 +293,7 @@ diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
        return;
      }
  
-@@ -4016,7 +4031,7 @@
+@@ -4016,7 +4058,7 @@
        if (Ancilla_CheckLinkCollision(k, 2, &coll_out) && !related_to_hookshot && link_auxiliary_state == 0) {
          ancilla_type[k] = 0;
          item_receipt_method = 0;
@@ -275,7 +302,7 @@ diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
          return;
        }
      }
-@@ -6694,9 +6709,10 @@
+@@ -6694,9 +6736,10 @@
    }
  }
  
@@ -289,7 +316,7 @@ diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
  
 diff -ruN z3-orig/src/config.c z3/src/config.c
 --- z3-orig/src/config.c	2026-10-02 19:58:23
-+++ z3/src/config.c	2026-11-27 22:16:42
++++ z3/src/config.c	2026-11-27 23:20:22
 @@ -447,7 +447,9 @@
        return true;
      }
@@ -303,7 +330,7 @@ diff -ruN z3-orig/src/config.c z3/src/config.c
        return ParseBoolBit(value, &g_config.features0, kFeatures0_SwitchLRLimit);
 diff -ruN z3-orig/src/config.h z3/src/config.h
 --- z3-orig/src/config.h	2026-10-02 19:58:23
-+++ z3/src/config.h	2026-11-27 22:16:42
++++ z3/src/config.h	2026-11-27 23:20:22
 @@ -60,6 +60,7 @@
    uint16 audio_samples;
    bool autosave;
@@ -314,7 +341,7 @@ diff -ruN z3-orig/src/config.h z3/src/config.h
    bool display_perf_title;
 diff -ruN z3-orig/src/dungeon.c z3/src/dungeon.c
 --- z3-orig/src/dungeon.c	2026-10-02 19:58:23
-+++ z3/src/dungeon.c	2026-11-27 22:16:42
++++ z3/src/dungeon.c	2026-11-27 23:20:22
 @@ -5701,6 +5701,7 @@
  
  // This doesn't return exactly like the original
@@ -398,7 +425,7 @@ diff -ruN z3-orig/src/dungeon.c z3/src/dungeon.c
      if (t >= 2 && t == r16) {
 diff -ruN z3-orig/src/hud.c z3/src/hud.c
 --- z3-orig/src/hud.c	2026-10-02 19:58:23
-+++ z3/src/hud.c	2026-11-27 22:16:42
++++ z3/src/hud.c	2026-11-27 23:20:22
 @@ -4,6 +4,9 @@
  #include "variables.h"
  #include "messaging.h"
@@ -481,7 +508,7 @@ diff -ruN z3-orig/src/hud.c z3/src/hud.c
    if (filtered_joypad_L & kJoypadL_L && (hud_cur_item_l == 0))
 diff -ruN z3-orig/src/main.c z3/src/main.c
 --- z3-orig/src/main.c	2026-10-02 19:58:23
-+++ z3/src/main.c	2026-11-27 22:16:42
++++ z3/src/main.c	2026-11-27 23:20:22
 @@ -327,7 +327,7 @@
      g_config.audio_samples = kDefaultSamples;
  
@@ -493,7 +520,7 @@ diff -ruN z3-orig/src/main.c z3/src/main.c
    }
 diff -ruN z3-orig/src/player.c z3/src/player.c
 --- z3-orig/src/player.c	2026-10-02 19:58:23
-+++ z3/src/player.c	2026-11-27 22:16:42
++++ z3/src/player.c	2026-11-27 23:20:22
 @@ -2273,7 +2273,7 @@
  }
  
@@ -576,22 +603,39 @@ diff -ruN z3-orig/src/player.c z3/src/player.c
    j = Sprite_SpawnDynamically(4, item_to_spawn, &info); // zelda bug: 4 wtf...
 diff -ruN z3-orig/src/sprite.c z3/src/sprite.c
 --- z3-orig/src/sprite.c	2026-10-02 19:58:23
-+++ z3/src/sprite.c	2026-11-27 22:16:42
-@@ -3964,6 +3964,11 @@
-     sprite_N[k] = 0xff;
++++ z3/src/sprite.c	2026-11-27 23:20:22
+@@ -1107,6 +1107,8 @@
+   }
  }
  
++void Rando_DrawMedallionMarks(void);
++
+ void Sprite_Main() {  // 868328
+   if (!player_is_indoors) {
+     ancilla_floor[0] = 0;
+@@ -1136,6 +1138,7 @@
+   if (sprite_alert_flag)
+     sprite_alert_flag--;
+   Ancilla_Main();
++  Rando_DrawMedallionMarks();
+   Overlord_Main();
+   archery_game_out_of_arrows = 0;
+   for (int i = 15; i >= 0; i--) {
+@@ -3962,6 +3965,11 @@
+     sprite_N_word[k] = 0xffff;
+   else
+     sprite_N[k] = 0xff;
++}
++
 +// Palette bits a sprite type is born with; lets the randomizer draw one pickup's art for another's.
 +uint8 Rando_OamFlagsForType(uint8 type) {
 +  return kSpriteInit_Flags3[type] & 0xf;
-+}
-+
+ }
+ 
  void SpritePrep_LoadProperties(int k) {  // 8db818
-   SpritePrep_ResetProperties(k);
-   int j = sprite_type[k];
 diff -ruN z3-orig/src/sprite_main.c z3/src/sprite_main.c
 --- z3-orig/src/sprite_main.c	2026-10-02 19:58:23
-+++ z3/src/sprite_main.c	2026-11-27 22:16:42
++++ z3/src/sprite_main.c	2026-11-27 23:20:22
 @@ -8,7 +8,100 @@
  #include "dungeon.h"
  #include "player.h"
@@ -947,7 +991,7 @@ diff -ruN z3-orig/src/sprite_main.c z3/src/sprite_main.c
      }
 diff -ruN z3-orig/src/zelda_rtl.c z3/src/zelda_rtl.c
 --- z3-orig/src/zelda_rtl.c	2026-10-02 19:58:23
-+++ z3/src/zelda_rtl.c	2026-11-27 22:16:42
++++ z3/src/zelda_rtl.c	2026-11-27 23:20:22
 @@ -1,5 +1,6 @@
  #include "zelda_rtl.h"
  #include "variables.h"

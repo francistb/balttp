@@ -21,10 +21,11 @@
   passage). Seen working: seed generation, the menu, starting in the house, the uncle's sprite in the passage. Not seen:
   the uncle's gift itself (the change that keeps the story at "Zelda rescued" instead of resetting it) and a full game.
 - Medallion shuffle (lobby option, off by default; vanilla is Ether for Misery Mire and Turtle Rock Quake): the seed's
-  required medallions reach the game and the tracker shows "needs X" next to the two dungeons. The carved medallion
-  symbols at the two entrances still show the vanilla ones (Archipelago patches the ROM sprites for them; the engine's
-  equivalent has not been found), so the tracker is the only hint. Checked in play: each medallion opens only the
-  entrance that wants it; not checked: a full game with shuffled medallions.
+  required medallions reach the game, the tracker shows "needs X" next to the two dungeons, and a medallion icon is drawn
+  over the carved slab at each entrance (Archipelago swaps the ROM's symbol graphics; the engine's copy is not editable
+  per seed, so the icon is a sprite on top). Checked in play: each medallion opens only the entrance that wants it, and
+  the Bombos icon on both slabs. Not looked at: how the icon sits at the screen edges
+  and in widescreen, and a full game with shuffled medallions.
 - Death Link (lobby option) is in, tested with a scripted second player. Not tried: a real two-browser game, and a
   death while falling, in a cutscene or with a fairy in a bottle (the kill waits up to 15 seconds for Link to be free).
 - Game progress (Games page) counts a player's goal when the game enters the Triforce room (module 0x19); that trigger
