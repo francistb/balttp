@@ -386,7 +386,8 @@ def room_spoiler(code: str, profile: dict = Depends(current_profile)):
 # ---- realtime ------------------------------------------------------------------------------------
 def game_settings(player: dict) -> dict:
     """Per-player rules the game itself has to enforce."""
-    return {"crystals_gt": int(ap_options.clean(player.get("options") or {})["crystals_gt"])}
+    opts = ap_options.clean(player.get("options") or {})
+    return {"crystals_gt": int(opts["crystals_gt"]), "mode": opts["mode"]}
 
 
 async def send_seed(conn, room: dict):

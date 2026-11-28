@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 SCHEMA: Dict[str, dict] = {
     # "easy" is left out: it swaps filler for useful items, leaving too little filler for the
     # locations we exclude (those can only hold filler), so Archipelago cannot fill the seed.
+    "mode": {"label": "Game mode (open: Zelda is already rescued, start at Link's house or the Sanctuary)", "choices": ["standard", "open"], "default": "standard"},
     "item_pool": {"label": "Item pool", "choices": ["normal", "hard", "expert"], "default": "normal"},
     "glitches_required": {"label": "Logic", "choices": ["none", "minor_glitches"], "default": "none"},
     "dark_room_logic": {"label": "Dark room logic", "choices": ["lamp", "torches", "none"], "default": "lamp"},
@@ -64,7 +65,7 @@ def _names(v: Any) -> List[str]:
 def to_ap(options: Dict[str, Any], exclude: List[str]) -> Dict[str, Any]:
     """Archipelago game-section options for one player, on top of the fixed zelda3-compatible profile."""
     section: Dict[str, Any] = {
-        "mode": "standard", "entrance_shuffle": "vanilla", "key_drop_shuffle": False, "shuffle_prizes": "off",
+        "mode": options["mode"], "entrance_shuffle": "vanilla", "key_drop_shuffle": False, "shuffle_prizes": "off",
         "pot_shuffle": False, "enemy_shuffle": False, "boss_shuffle": "none", "shop_item_slots": 0,
         "goal": "ganon", "exclude_locations": exclude,
         # Archipelago picks these at random by default, but the engine only opens Misery Mire with the Ether and

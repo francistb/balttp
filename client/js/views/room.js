@@ -316,6 +316,7 @@ export async function mount(view, { code }) {
           M._rando_set_beep?.(BEEPS[beepOf(app.profile.prefs)]);
           M._rando_set_menu?.(MENU_SPEEDS[menuSpeedOf(app.profile.prefs)]);
           M._rando_set_gt_crystals?.(seed.settings?.crystals_gt ?? 7);
+          M._rando_set_open?.(seed.settings?.mode === 'open' ? 1 : 0);
           M._rando_quickstart?.(state.sandbox_dark ? 2 : state.sandbox ? 1 : 0);
           for (const [loc, e] of Object.entries(seed.locations)) M._rando_set_location(+loc, e.item, e.owner === me ? 0 : 1);
           engineReady = true;

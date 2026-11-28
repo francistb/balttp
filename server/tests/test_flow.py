@@ -209,6 +209,12 @@ def translation_sweep():
         seed = G.build_seed([1, 2], res)  # raises on untranslatable progression or misplaced dungeon items
         names = {e["name"] for p in seed["locs"].values() for e in p.values()}
         print(f"  {pool:7} {dark:5} {logic:14} ok, {len(names)} distinct items")
+    for n, (pool, dark, logic) in enumerate([("normal", "lamp", "none"), ("expert", "none", "minor_glitches")]):
+        opts = {"item_pool": pool, "dark_room_logic": dark, "glitches_required": logic, "mode": "open"}
+        res = G.run_worker(2000 + n, [O.clean(opts), O.clean(opts)])
+        seed = G.build_seed([1, 2], res)
+        assert any(e["loc"] == "Link's Uncle" for e in seed["locs"]["1"].values()), "the uncle's location is still there in open mode"
+        print(f"  open    {pool:7} {dark:5} {logic:14} ok")
 
 
 def picker_flow(ann, bob, cat):

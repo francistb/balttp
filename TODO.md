@@ -17,10 +17,9 @@
   has not been seen in play. Ganon's own crystal count has no check in the engine (only the silver arrows matter), so
   only the generator's default (7) applies; enforcing less means gating the silver-arrow damage in `Sprite_D6_Ganon`.
 - Other win conditions (a goal other than Ganon) are not started.
-- Game mode "Open" (start at Link's house or the Sanctuary, no need to rescue Zelda; the generator's `mode` option). The
-  test-room quick start (`QuickStart` in `web/rando.c`) already skips the intro; Open would be that without the full
-  kit, with the uncle's item given at the start and his location counted as checked. Needs a look at how Archipelago
-  treats the uncle's location in Open.
+- Game mode "Open" is in (lobby option; new files start at the spawn menu with Zelda rescued, the uncle waits in the secret
+  passage). Seen working: seed generation, the menu, starting in the house, the uncle's sprite in the passage. Not seen:
+  the uncle's gift itself (the change that keeps the story at "Zelda rescued" instead of resetting it) and a full game.
 - Medallion shuffle: the generator now pins Misery Mire to Ether and Turtle Rock to Quake because the engine only knows
   those. Offering Archipelago's random choice needs an engine patch that reads the required medallion per seed
   (the seed's `required_medallions` would have to reach the game) plus a lobby option.

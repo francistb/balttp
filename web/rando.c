@@ -346,6 +346,18 @@ static void DeathLinkTick(void) {
   }
 }
 
+// Open mode: the intro is skipped and Zelda is already rescued, so a new file starts with the game offering Link's house
+// or the Sanctuary. The uncle is still in the secret passage with his item (his scene in the house is gone), and giving
+// it must not put the story back to "uncle met" (see Uncle_InPassage).
+static int g_open;
+EMSCRIPTEN_KEEPALIVE void rando_set_open(int on) { g_open = on; }
+
+static void OpenStart(void) {
+  if (main_module_index != 5 || sram_progress_indicator != 0) return;
+  sram_progress_indicator = 2;
+  sram_progress_flags |= 0x12;  // the uncle's scene in the house is over, and the priest is gone
+}
+
 void Rando_Tick(void) {
   // Module 0x19 is the Triforce room, entered when Link touches the Triforce after Ganon; 0x1A is the credits.
   if (!g_goal_sent && g_enabled && (main_module_index == 0x19 || main_module_index == 0x1a)) {
@@ -356,6 +368,7 @@ void Rando_Tick(void) {
   if (main_module_index == 0 && submodule_index >= 2) FadeMusicAndResetSRAMMirror();
   if (g_enabled) DeathLinkTick();
   if (g_quickstart) QuickStart();
+  if (g_open && !g_quickstart) OpenStart();
   if (g_queue_len == 0 || !LinkIsFree()) return;
   int idx = g_queue_idx[0];
   uint8 item = Resolve(g_queue[0]);
