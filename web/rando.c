@@ -280,6 +280,14 @@ EMSCRIPTEN_KEEPALIVE void rando_spawn_heart(void) { Rando_SpawnTestHeart(); }
 static int g_quickstart;
 EMSCRIPTEN_KEEPALIVE void rando_quickstart(int on) { g_quickstart = on; }
 
+// Personal settings. Beep: how many times slower the low-health beep is (0 = off). Menu: item menu scroll steps per frame
+// (the menu is 29 steps tall, so 29 is instant).
+static int g_beep_mult = 1, g_menu_steps = 1;
+EMSCRIPTEN_KEEPALIVE void rando_set_beep(int mult) { g_beep_mult = mult < 0 ? 1 : mult; }
+EMSCRIPTEN_KEEPALIVE void rando_set_menu(int steps) { g_menu_steps = steps < 1 ? 1 : steps; }
+int Rando_BeepFrames(void) { return 32 * g_beep_mult; }
+int Rando_MenuSteps(void) { return g_menu_steps; }
+
 static void QuickStart(void) {
   static const struct { uint16 addr; uint8 value; } kKit[] = {
     {0xF340, 3}, {0xF341, 2}, {0xF342, 1}, {0xF343, 20}, {0xF344, 2}, {0xF345, 1}, {0xF346, 1}, {0xF347, 1},

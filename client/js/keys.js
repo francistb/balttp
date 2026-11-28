@@ -35,3 +35,8 @@ export const mergedKeymap = prefs => ({ ...DEFAULT_KEYMAP, ...(prefs?.keymap || 
 export const FEATURE_DEFAULTS = { item_switch_lr: true, wide_hud: true };
 export const mergedFeatures = prefs => ({ ...FEATURE_DEFAULTS, ...(prefs?.features || {}) });
 export const mergedPad = prefs => ({ ...DEFAULT_PAD, ...(prefs?.pad || {}) });
+
+export const BEEPS = { normal: 1, half: 2, quarter: 4, off: 0 };
+export const MENU_SPEEDS = { normal: 1, double: 2, instant: 29 };
+export const beepOf = prefs => (prefs?.beep in BEEPS ? prefs.beep : 'normal');
+export const menuSpeedOf = prefs => (prefs?.menu_speed in MENU_SPEEDS ? prefs.menu_speed : 'normal');

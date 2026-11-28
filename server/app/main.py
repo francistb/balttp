@@ -20,6 +20,8 @@ from .rooms import RoomError, Rooms
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = DATA_DIR / "zelda3_assets.dat"
+SPRITES = DATA_DIR / "sprites"
+MAX_SPRITE_BYTES = 128 * 1024
 CLIENT = ROOT / "client"
 
 app = FastAPI(title="balttp")
@@ -74,14 +76,51 @@ def signup(body: SignupBody):
     return guard(profiles.create, body.invite.strip(), body.name)
 
 
+def with_sprite(public: dict) -> dict:
+    return {**public, "sprite": (SPRITES / ("%d.zspr" % public["id"])).exists()}
+
+
 @app.get("/api/me")
 def me(profile: dict = Depends(current_profile)):
-    return profiles.public(profile)
+    return with_sprite(profiles.public(profile))
 
 
 @app.put("/api/me")
 def update_me(body: MeBody, profile: dict = Depends(current_profile)):
-    return profiles.public(guard(profiles.update, profile, body.name, body.prefs))
+    return with_sprite(profiles.public(guard(profiles.update, profile, body.name, body.prefs)))
+
+
+def valid_zspr(data: bytes) -> bool:
+    """A Link sprite in the .zspr format, with the 0x7000 bytes of pixels the game expects."""
+    if len(data) < 27 or data[:4] != b"ZSPR":
+        return False
+    pixel_offs, pixel_len = int.from_bytes(data[9:13], "little"), int.from_bytes(data[13:15], "little")
+    pal_offs, pal_len = int.from_bytes(data[15:19], "little"), int.from_bytes(data[19:21], "little")
+    return pixel_len == 0x7000 and pixel_offs + pixel_len <= len(data) and pal_offs + pal_len <= len(data)
+
+
+@app.put("/api/me/sprite")
+async def put_sprite(request: Request, profile: dict = Depends(current_profile)):
+    data = await request.body()
+    if len(data) > MAX_SPRITE_BYTES or not valid_zspr(data):
+        raise HTTPException(400, "That is not a Link sprite (.zspr)")
+    SPRITES.mkdir(parents=True, exist_ok=True)
+    (SPRITES / ("%d.zspr" % profile["id"])).write_bytes(data)
+    return {"ok": True}
+
+
+@app.get("/api/me/sprite")
+def get_sprite(profile: dict = Depends(current_profile)):
+    path = SPRITES / ("%d.zspr" % profile["id"])
+    if not path.exists():
+        raise HTTPException(404, "No custom sprite")
+    return FileResponse(path, media_type="application/octet-stream")
+
+
+@app.delete("/api/me/sprite")
+def delete_sprite(profile: dict = Depends(current_profile)):
+    (SPRITES / ("%d.zspr" % profile["id"])).unlink(missing_ok=True)
+    return {"ok": True}
 
 
 @app.post("/api/invites")
@@ -162,6 +201,7 @@ def admin_reset_rom(pid: int, _: dict = Depends(admin_profile)):
 def admin_remove_profile(pid: int, admin: dict = Depends(admin_profile)):
     guard(profiles.delete, admin, pid)
     rooms.detach_profile(pid)
+    (SPRITES / ("%d.zspr" % pid)).unlink(missing_ok=True)
     return {"ok": True}
 
 

@@ -14,6 +14,8 @@ NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.'-]{1,23}")
 SNES_BUTTONS = ["up", "down", "left", "right", "select", "start", "a", "b", "x", "y", "l", "r"]
 FEATURES = ["item_switch_lr", "wide_hud", "turn_while_dashing", "break_pots_with_sword"]
 ASPECTS = ["16:9", "16:10", "18:9", "4:3"]
+BEEPS = ["normal", "half", "quarter", "off"]
+MENU_SPEEDS = ["normal", "double", "instant"]
 
 
 class ProfileError(Exception):
@@ -47,6 +49,10 @@ def clean_prefs(raw: Dict[str, Any]) -> Dict[str, Any]:
         out["features"] = {k: bool(v) for k, v in feats.items() if k in FEATURES}
     if raw.get("aspect") in ASPECTS:
         out["aspect"] = raw["aspect"]
+    if raw.get("beep") in BEEPS:
+        out["beep"] = raw["beep"]
+    if raw.get("menu_speed") in MENU_SPEEDS:
+        out["menu_speed"] = raw["menu_speed"]
     video = raw.get("video")
     if isinstance(video, dict):
         out["video"] = {k: bool(v) for k, v in video.items() if k in ("share", "show")}

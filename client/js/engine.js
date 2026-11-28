@@ -37,7 +37,7 @@ const loadScript = src => new Promise((ok, fail) => {
 
 const syncfs = (FS, populate) => new Promise((ok, fail) => FS.syncfs(populate, e => e ? fail(e) : ok()));
 
-export function buildIni(prefs) {
+export function buildIni(prefs, sprite = false) {
   const f = mergedFeatures(prefs);
   const km = mergedKeymap(prefs);
   const aspect = aspectOf(prefs);
@@ -53,7 +53,7 @@ WindowSize = Auto
 Fullscreen = 0
 WindowScale = 3
 NewRenderer = 1
-EnhancedMode7 = 0
+${sprite ? 'LinkGraphics = /linksprite.zspr\n' : ''}EnhancedMode7 = 0
 IgnoreAspectRatio = ${wide ? 0 : 1}
 NoSpriteLimits = 1
 OutputMethod = SDL
@@ -143,7 +143,7 @@ async function mountSaves(FS, slot, sync) {
   window.addEventListener('beforeunload', () => { upload(true); });
 }
 
-export async function startEngine({ canvas, slot, prefs, beforeMain, sync, onStatus = () => {} }) {
+export async function startEngine({ canvas, slot, prefs, sprite = false, beforeMain, sync, onStatus = () => {} }) {
   if (engine.running) throw new Error('Engine already running');
   onStatus('Downloading assets…');
   const res = await fetch('/api/assets', { headers: { Authorization: 'Bearer ' + token() } });
@@ -160,7 +160,15 @@ export async function startEngine({ canvas, slot, prefs, beforeMain, sync, onSta
   const M = window.Module, FS = M.FS;
   engine.Module = M;
   FS.writeFile('/zelda3_assets.dat', assets);
-  FS.writeFile('/zelda3.ini', buildIni(prefs));
+  let haveSprite = false;
+  if (sprite) {
+    // A sprite that cannot be fetched or does not load would stop the game, so only use one that arrived whole.
+    try {
+      const res = await fetch('/api/me/sprite', { headers: { Authorization: 'Bearer ' + token() } });
+      if (res.ok) { FS.writeFile('/linksprite.zspr', new Uint8Array(await res.arrayBuffer())); haveSprite = true; }
+    } catch { /* play with the normal sprite */ }
+  }
+  FS.writeFile('/zelda3.ini', buildIni(prefs, haveSprite));
   await mountSaves(FS, slot, sync);
   if (beforeMain) await beforeMain();
   onStatus('');

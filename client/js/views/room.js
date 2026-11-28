@@ -3,7 +3,7 @@ import { app, toastErr } from '../app.js';
 import { engine, readMem, startEngine } from '../engine.js';
 import { createSaveSync } from '../savesync.js';
 import { startGamepad, stopGamepad } from '../gamepad.js';
-import { ASPECTS, aspectOf } from '../keys.js';
+import { ASPECTS, BEEPS, MENU_SPEEDS, aspectOf, beepOf, menuSpeedOf } from '../keys.js';
 import { captureRomIcons, hasRomIcons } from '../romicons.js';
 import { giveEverything, refillHealth, spawnHeart, toggleWalls } from '../sandbox.js';
 import { createTracker, summarize } from '../tracker.js';
@@ -294,7 +294,7 @@ export async function mount(view, { code }) {
     overlay('<p id="ostatus">Starting…</p>');
     try {
       await startEngine({
-        canvas: $('#canvas', view), slot: `${code}-${me}`, prefs: app.profile.prefs, sync: createSaveSync(code, `${code}-${me}`),
+        canvas: $('#canvas', view), slot: `${code}-${me}`, prefs: app.profile.prefs, sprite: !!app.profile.sprite, sync: createSaveSync(code, `${code}-${me}`),
         onStatus: s => { const el = $('#ostatus', view); if (el) el.textContent = s; },
         beforeMain: async () => {
           const el = $('#ostatus', view);
@@ -309,6 +309,8 @@ export async function mount(view, { code }) {
           };
           M.onGoal = () => { send({ type: 'goal' }); toast('You beat the game!'); };
           M._rando_reset(1);
+          M._rando_set_beep?.(BEEPS[beepOf(app.profile.prefs)]);
+          M._rando_set_menu?.(MENU_SPEEDS[menuSpeedOf(app.profile.prefs)]);
           M._rando_set_gt_crystals?.(seed.settings?.crystals_gt ?? 7);
           M._rando_quickstart?.(state.sandbox_dark ? 2 : state.sandbox ? 1 : 0);
           for (const [loc, e] of Object.entries(seed.locations)) M._rando_set_location(+loc, e.item, e.owner === me ? 0 : 1);

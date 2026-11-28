@@ -60,6 +60,22 @@ def prefs_and_rom(ann, bob):
     assert c.post("/api/verify-rom", headers=H(bob), files={"file": ("x.sfc", b"junk")}).status_code == 400
     assert c.post("/api/verify-rom", headers=H(bob), files={"file": ("x.sfc", b"ROM...")}).status_code == 200
     assert c.get("/api/assets", headers=H(bob)).status_code in (200, 503)
+    r = c.put("/api/me", headers=H(ann), json={"prefs": {"beep": "quarter", "menu_speed": "instant"}})
+    assert r.json()["prefs"]["beep"] == "quarter" and r.json()["prefs"]["menu_speed"] == "instant", r.json()
+    r = c.put("/api/me", headers=H(ann), json={"prefs": {"beep": "loud", "menu_speed": "warp"}})
+    assert r.json()["prefs"]["beep"] == "quarter", "an invalid value must not replace a good one"
+    zspr = bytearray(27 + 0x7000 + 200)
+    zspr[:4] = b"ZSPR"
+    zspr[9:13] = (27).to_bytes(4, "little"); zspr[13:15] = (0x7000).to_bytes(2, "little")
+    zspr[15:19] = (27 + 0x7000).to_bytes(4, "little"); zspr[19:21] = (124).to_bytes(2, "little")
+    assert c.get("/api/me/sprite", headers=H(ann)).status_code == 404 and c.get("/api/me", headers=H(ann)).json()["sprite"] is False
+    assert c.put("/api/me/sprite", headers=H(ann), content=b"not a sprite").status_code == 400
+    assert c.put("/api/me/sprite", headers=H(ann), content=bytes(zspr[:5000])).status_code == 400, "truncated sprite"
+    assert c.put("/api/me/sprite", content=bytes(zspr)).status_code == 401
+    assert c.put("/api/me/sprite", headers=H(ann), content=bytes(zspr)).status_code == 200
+    assert c.get("/api/me/sprite", headers=H(ann)).content == bytes(zspr) and c.get("/api/me", headers=H(ann)).json()["sprite"] is True
+    assert c.get("/api/me/sprite", headers=H(bob)).status_code == 404, "sprites are per player"
+    assert c.delete("/api/me/sprite", headers=H(ann)).status_code == 200 and c.get("/api/me", headers=H(ann)).json()["sprite"] is False
     print("prefs and rom gate ok")
 
 

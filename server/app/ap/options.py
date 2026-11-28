@@ -65,6 +65,9 @@ def to_ap(options: Dict[str, Any], exclude: List[str]) -> Dict[str, Any]:
         "mode": "standard", "entrance_shuffle": "vanilla", "key_drop_shuffle": False, "shuffle_prizes": "off",
         "pot_shuffle": False, "enemy_shuffle": False, "boss_shuffle": "none", "shop_item_slots": 0,
         "goal": "ganon", "exclude_locations": exclude,
+        # Archipelago picks these at random by default, but the engine only opens Misery Mire with the Ether and
+        # Turtle Rock with the Quake medallion, so a seed asking for another one could not be finished.
+        "misery_mire_medallion": "ether", "turtle_rock_medallion": "quake",
         "item_pool": options["item_pool"], "glitches_required": options["glitches_required"],
         "dark_room_logic": options["dark_room_logic"],
         # The game enforces this one (web/rando.c). Ganon's own crystal count stays at Archipelago's default: the

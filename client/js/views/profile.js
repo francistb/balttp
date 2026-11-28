@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { app, savePrefs, toastErr } from '../app.js';
 import { captureButton, connectedPads } from '../gamepad.js';
-import { ASPECTS, BUTTON_LABELS, SNES_BUTTONS, aspectOf, eventToName, mergedFeatures, mergedKeymap, mergedPad } from '../keys.js';
+import { ASPECTS, BEEPS, BUTTON_LABELS, MENU_SPEEDS, SNES_BUTTONS, aspectOf, beepOf, eventToName, menuSpeedOf, mergedFeatures, mergedKeymap, mergedPad } from '../keys.js';
 import { $, $$, copyText, esc, toast } from '../ui.js';
 import { setToken, token } from '../api.js';
 
@@ -46,7 +46,18 @@ export function mount(view) {
       <div class="card stack">
         <h2>Gameplay</h2>
         ${FEATURES.map(([k, label]) => `<label class="row"><input type="checkbox" data-feature="${k}" ${features[k] ? 'checked' : ''}> ${label}</label>`).join('')}
+        <label class="field">Low-health beep<select id="beep">${Object.keys(BEEPS).map(b => `<option value="${b}" ${beepOf(prefs) === b ? 'selected' : ''}>${{ normal: 'Normal', half: 'Half as often', quarter: 'A quarter as often', off: 'Off' }[b]}</option>`).join('')}</select></label>
+        <label class="field">Item menu speed<select id="menuspeed">${Object.keys(MENU_SPEEDS).map(b => `<option value="${b}" ${menuSpeedOf(prefs) === b ? 'selected' : ''}>${{ normal: 'Normal', double: 'Double', instant: 'Instant' }[b]}</option>`).join('')}</select></label>
         <p class="muted">Applied the next time you start a game.</p>
+      </div>
+      <div class="card stack">
+        <h2>Link's sprite</h2>
+        <div class="row">
+          <span>${app.profile.sprite ? '<b style="color:var(--ok)">custom sprite set</b>' : 'original sprite'}</span>
+          <label class="btn ghost small">Choose a .zspr<input type="file" id="sprite" accept=".zspr"></label>
+          ${app.profile.sprite ? '<button class="ghost small" id="spriteoff">Use the original</button>' : ''}
+        </div>
+        <p class="muted" id="spritemsg">Only you see it. Sprites are at <a href="https://snesrev.github.io/sprites-gfx/snes/zelda3/link/" target="_blank" rel="noopener">snesrev.github.io/sprites-gfx</a>. Applied the next time you start a game.</p>
       </div>
       <div class="card stack">
         <h2>Controls</h2>
@@ -91,6 +102,18 @@ export function mount(view) {
     $('#aspect', view).onchange = e => { savePrefs({ aspect: e.target.value }).then(() => toast('Saved')).catch(toastErr); };
     $('#vshare', view).onchange = e => { video.share = e.target.checked; savePrefs({ video }).catch(toastErr); };
     $('#vshow', view).onchange = e => { video.show = e.target.checked; savePrefs({ video }).catch(toastErr); };
+    $('#beep', view).onchange = e => savePrefs({ beep: e.target.value }).catch(toastErr);
+    $('#menuspeed', view).onchange = e => savePrefs({ menu_speed: e.target.value }).catch(toastErr);
+    $('#sprite', view).onchange = async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        await api('/api/me/sprite', { method: 'PUT', form: file });
+      } catch (err) { $('#spritemsg', view).textContent = err.message; $('#spritemsg', view).className = 'err'; return; }
+      app.profile = await api('/api/me'); paint(); toast('Sprite saved');
+    };
+    const spriteOff = $('#spriteoff', view);
+    if (spriteOff) spriteOff.onclick = async () => { await api('/api/me/sprite', { method: 'DELETE' }); app.profile = await api('/api/me'); paint(); toast('Back to the original sprite'); };
     $$('[data-feature]', view).forEach(el => { el.onchange = () => { features[el.dataset.feature] = el.checked; savePrefs({ features }).catch(toastErr); }; });
     $$('[data-key]', view).forEach(b => { b.onclick = () => { capturing = 'k' + b.dataset.key; paint(); }; });
     $$('[data-pad]', view).forEach(b => {
