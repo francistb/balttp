@@ -14,6 +14,8 @@ SCHEMA: Dict[str, dict] = {
     "shuffle_hearts": {"label": "Shuffle heart pieces (17 of 24; the rest are in chests)", "choices": ["on", "off"], "default": "on"},
     "shuffle_bosses": {"label": "Shuffle boss heart containers", "choices": ["on", "off"], "default": "on"},
     "shuffle_npcs": {"label": "Shuffle NPC gifts (smith, library, Sahasrahla, ...)", "choices": ["on", "off"], "default": "on"},
+    # Not an Archipelago option: it never reaches the generator, the server relays the deaths between the players.
+    "death_link": {"label": "Death Link (when one player with it on dies, so do the others with it on)", "choices": ["off", "on"], "default": "off"},
 }
 LIST_OPTIONS = {"local_items": "Keep these items in my world", "non_local_items": "Send these items to other worlds"}
 START_INVENTORY = "start_inventory"

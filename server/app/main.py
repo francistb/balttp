@@ -448,6 +448,15 @@ async def room_socket(ws: WebSocket, code: str):
             elif kind == "goal":
                 if rooms.record_goal(room, conn.pid):
                     await hub.broadcast(code, {"type": "refresh"})
+            elif kind == "death":
+                res = rooms.record_death(room, conn.pid)
+                if res:
+                    name, targets = res
+                    for tpid in targets:
+                        target = hub.player_conn(code, tpid)
+                        if target:
+                            await hub.send(target, {"type": "death", "from": name})
+                    await hub.broadcast(code, {"type": "refresh"})
             elif kind == "playing":
                 rooms.alive[(code, conn.pid)] = time.time()
             elif kind == "snapshot" and isinstance(msg.get("mem"), list) and len(msg["mem"]) <= 512:

@@ -24,9 +24,8 @@
 - Medallion shuffle: the generator now pins Misery Mire to Ether and Turtle Rock to Quake because the engine only knows
   those. Offering Archipelago's random choice needs an engine patch that reads the required medallion per seed
   (the seed's `required_medallions` would have to reach the game) plus a lobby option.
-- Death Link (lobby option, off by default): the browser reports Link dying, the server relays it to the players whose
-  game is running (the "playing now" presence), their game kills Link once he is free. Needs a guard against deaths
-  bouncing back and forth and a cooldown.
+- Death Link (lobby option) is in, tested with a scripted second player. Not tried: a real two-browser game, and a
+  death while falling, in a cutscene or with a fairy in a bottle (the kill waits up to 15 seconds for Link to be free).
 - Game progress (Games page) counts a player's goal when the game enters the Triforce room (module 0x19); that trigger
   has not been seen in play yet.
 - Stats page: time spent online per player is not covered.

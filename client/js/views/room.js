@@ -108,6 +108,9 @@ export async function mount(view, { code }) {
       case 'seed': seedResolve(msg); break;
       case 'items': engineReady ? deliver(msg.items) : pending.push(...msg.items); break;
       case 'refresh': refresh(); break;
+      case 'death':
+        if (engineReady) { window.Module._rando_death_link?.(); toast(`${msg.from} died: Death Link`, true); }
+        break;
       case 'snapshot': snaps[msg.pid] = msg.mem; if (tab === 'players') paintPane(); break;
       case 'signal': mesh?.handle(msg.from, msg.data).catch(e => console.warn('signal', e)); break;
     }
@@ -308,6 +311,7 @@ export async function mount(view, { code }) {
             if (e && e.owner !== me) toast(`That was ${e.name} for ${state.players.find(p => p.id === e.owner)?.name || 'another player'}`);
           };
           M.onGoal = () => { send({ type: 'goal' }); toast('You beat the game!'); };
+          M.onDeath = () => send({ type: 'death' });
           M._rando_reset(1);
           M._rando_set_beep?.(BEEPS[beepOf(app.profile.prefs)]);
           M._rando_set_menu?.(MENU_SPEEDS[menuSpeedOf(app.profile.prefs)]);

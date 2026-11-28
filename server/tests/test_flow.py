@@ -85,7 +85,8 @@ def room_flow(ann, bob, cat):
     assert c.post(f"/api/rooms/{code}/join", headers=H(bob)).status_code == 200  # idempotent
     assert c.post(f"/api/rooms/{code}/join", headers=H(cat)).status_code == 200
     assert c.post(f"/api/rooms/{code}/options", headers=H(bob), json={"options": {"item_pool": "nope"}}).status_code == 400
-    assert c.post(f"/api/rooms/{code}/options", headers=H(bob), json={"options": {"item_pool": "hard"}}).status_code == 200
+    assert c.post(f"/api/rooms/{code}/options", headers=H(bob), json={"options": {"item_pool": "hard", "death_link": "on"}}).status_code == 200
+    assert c.post(f"/api/rooms/{code}/options", headers=H(ann), json={"options": {"death_link": "on"}}).status_code == 200
     assert c.post(f"/api/rooms/{code}/options", headers=H(cat), json={"options": {"start_inventory": {"Lamp": 1}}}).status_code == 200
     assert c.get("/api/me", headers=H(bob)).json()["prefs"]["lobby_options"]["item_pool"] == "hard"  # remembered
     assert c.post(f"/api/rooms/{code}/start", headers=H(bob)).status_code == 403
@@ -137,6 +138,15 @@ def room_flow(ann, bob, cat):
         if m["type"] == "items": assert len(m["items"]) == 1; break
     live = c.get("/api/me/games", headers=H(ann)).json()[0]
     assert live["playing"] == ["Ann"], live["playing"]
+    wb.send_json({"type": "playing"})
+    wa.send_json({"type": "death"}); wa.send_json({"type": "death"})  # the second one is inside the cooldown
+    dm = None
+    while dm is None:
+        m = wb.receive_json()
+        if m["type"] == "death": dm = m
+    assert dm == {"type": "death", "from": "Ann"}, dm
+    log = c.get(f"/api/rooms/{code}", headers=H(ann)).json()["log"]
+    assert sum(1 for e in log if e["text"] == "Ann died (Death Link)") == 1, log
     ca.__exit__(None, None, None); cb.__exit__(None, None, None)
 
     pub = c.get(f"/api/rooms/{code}", headers=H(cat)).json()

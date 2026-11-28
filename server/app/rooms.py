@@ -44,6 +44,7 @@ class Rooms:
         self.rooms: Dict[str, dict] = {r["code"]: json.loads(r["doc"]) for r in db.all("SELECT code, doc FROM rooms")}
         self.snaps: Dict[tuple, list] = {}
         self.alive: Dict[tuple, float] = {}  # last time a player's running game reported in
+        self.last_death: Dict[tuple, float] = {}
 
     def save(self, room: dict):
         self.db.run("INSERT OR REPLACE INTO rooms (code, doc, updated) VALUES (?,?,?)",
@@ -155,6 +156,24 @@ class Rooms:
         return player["options"]
 
     PLAYING_WINDOW = 20
+    DEATH_COOLDOWN = 5
+
+    def record_death(self, room: dict, pid: int):
+        """A player with Death Link on died: returns (name, ids of the other players to kill), or None when it does not
+        count (not started, Death Link off for them, or a repeat within a few seconds)."""
+        player = room["players"].get(str(pid))
+        if not player or room["status"] != "started" or player["options"].get("death_link") != "on":
+            return None
+        now = time.time()
+        if now - self.last_death.get((room["code"], pid), 0) < self.DEATH_COOLDOWN:
+            return None
+        self.last_death[(room["code"], pid)] = now
+        targets = [int(k) for k, p in room["players"].items()
+                   if int(k) != pid and p["options"].get("death_link") == "on"
+                   and now - self.alive.get((room["code"], int(k)), 0) <= self.PLAYING_WINDOW]
+        self._log(room, "%s died%s" % (player["name"], " (Death Link)" if targets else ""))
+        self.save(room)
+        return player["name"], targets
 
     def playing(self, room: dict) -> List[str]:
         """Names of the players whose game is running right now (the browser reports in every few seconds)."""

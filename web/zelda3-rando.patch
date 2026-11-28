@@ -1,6 +1,6 @@
 diff -ruN z3-orig/snes/ppu.c z3/snes/ppu.c
 --- z3-orig/snes/ppu.c	2026-10-02 19:58:23
-+++ z3/snes/ppu.c	2026-11-26 15:24:04
++++ z3/snes/ppu.c	2026-11-27 21:59:50
 @@ -213,26 +213,35 @@
    // There are at most 5 windows.
    // Algorithm from Snes9x
@@ -166,7 +166,7 @@ diff -ruN z3-orig/snes/ppu.c z3/snes/ppu.c
  static void ppu_handlePixel(Ppu* ppu, int x, int y) {
 diff -ruN z3-orig/snes/ppu.h z3/snes/ppu.h
 --- z3-orig/snes/ppu.h	2026-10-02 19:58:23
-+++ z3/snes/ppu.h	2026-11-26 15:24:04
++++ z3/snes/ppu.h	2026-11-27 21:59:50
 @@ -81,6 +81,9 @@
    uint8_t fixedColorR, fixedColorG, fixedColorB;
    // settings
@@ -179,7 +179,7 @@ diff -ruN z3-orig/snes/ppu.h z3/snes/ppu.h
  
 diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
 --- z3-orig/src/ancilla.c	2026-10-02 19:58:23
-+++ z3/src/ancilla.c	2026-11-26 15:24:04
++++ z3/src/ancilla.c	2026-11-27 21:59:50
 @@ -11,6 +11,8 @@
  #include "dungeon.h"
  #include "sprite_main.h"
@@ -230,7 +230,7 @@ diff -ruN z3-orig/src/ancilla.c z3/src/ancilla.c
  
 diff -ruN z3-orig/src/config.c z3/src/config.c
 --- z3-orig/src/config.c	2026-10-02 19:58:23
-+++ z3/src/config.c	2026-11-26 15:24:04
++++ z3/src/config.c	2026-11-27 21:59:50
 @@ -447,7 +447,9 @@
        return true;
      }
@@ -244,7 +244,7 @@ diff -ruN z3-orig/src/config.c z3/src/config.c
        return ParseBoolBit(value, &g_config.features0, kFeatures0_SwitchLRLimit);
 diff -ruN z3-orig/src/config.h z3/src/config.h
 --- z3-orig/src/config.h	2026-10-02 19:58:23
-+++ z3/src/config.h	2026-11-26 15:24:04
++++ z3/src/config.h	2026-11-27 21:59:50
 @@ -60,6 +60,7 @@
    uint16 audio_samples;
    bool autosave;
@@ -255,7 +255,7 @@ diff -ruN z3-orig/src/config.h z3/src/config.h
    bool display_perf_title;
 diff -ruN z3-orig/src/dungeon.c z3/src/dungeon.c
 --- z3-orig/src/dungeon.c	2026-10-02 19:58:23
-+++ z3/src/dungeon.c	2026-11-26 15:24:04
++++ z3/src/dungeon.c	2026-11-27 21:59:50
 @@ -5701,6 +5701,7 @@
  
  // This doesn't return exactly like the original
@@ -339,7 +339,7 @@ diff -ruN z3-orig/src/dungeon.c z3/src/dungeon.c
      if (t >= 2 && t == r16) {
 diff -ruN z3-orig/src/hud.c z3/src/hud.c
 --- z3-orig/src/hud.c	2026-10-02 19:58:23
-+++ z3/src/hud.c	2026-11-27 21:58:49
++++ z3/src/hud.c	2026-11-27 21:59:50
 @@ -4,6 +4,9 @@
  #include "variables.h"
  #include "messaging.h"
@@ -422,7 +422,7 @@ diff -ruN z3-orig/src/hud.c z3/src/hud.c
    if (filtered_joypad_L & kJoypadL_L && (hud_cur_item_l == 0))
 diff -ruN z3-orig/src/main.c z3/src/main.c
 --- z3-orig/src/main.c	2026-10-02 19:58:23
-+++ z3/src/main.c	2026-11-26 15:24:04
++++ z3/src/main.c	2026-11-27 21:59:50
 @@ -327,7 +327,7 @@
      g_config.audio_samples = kDefaultSamples;
  
@@ -434,7 +434,7 @@ diff -ruN z3-orig/src/main.c z3/src/main.c
    }
 diff -ruN z3-orig/src/player.c z3/src/player.c
 --- z3-orig/src/player.c	2026-10-02 19:58:23
-+++ z3/src/player.c	2026-11-26 15:24:04
++++ z3/src/player.c	2026-11-27 21:59:50
 @@ -2273,7 +2273,7 @@
  }
  
@@ -517,7 +517,7 @@ diff -ruN z3-orig/src/player.c z3/src/player.c
    j = Sprite_SpawnDynamically(4, item_to_spawn, &info); // zelda bug: 4 wtf...
 diff -ruN z3-orig/src/sprite.c z3/src/sprite.c
 --- z3-orig/src/sprite.c	2026-10-02 19:58:23
-+++ z3/src/sprite.c	2026-11-26 15:24:04
++++ z3/src/sprite.c	2026-11-27 21:59:50
 @@ -3964,6 +3964,11 @@
      sprite_N[k] = 0xff;
  }
@@ -532,7 +532,7 @@ diff -ruN z3-orig/src/sprite.c z3/src/sprite.c
    int j = sprite_type[k];
 diff -ruN z3-orig/src/sprite_main.c z3/src/sprite_main.c
 --- z3-orig/src/sprite_main.c	2026-10-02 19:58:23
-+++ z3/src/sprite_main.c	2026-11-26 15:24:04
++++ z3/src/sprite_main.c	2026-11-27 21:59:50
 @@ -8,7 +8,100 @@
  #include "dungeon.h"
  #include "player.h"
@@ -879,7 +879,7 @@ diff -ruN z3-orig/src/sprite_main.c z3/src/sprite_main.c
      }
 diff -ruN z3-orig/src/zelda_rtl.c z3/src/zelda_rtl.c
 --- z3-orig/src/zelda_rtl.c	2026-10-02 19:58:23
-+++ z3/src/zelda_rtl.c	2026-11-26 15:24:04
++++ z3/src/zelda_rtl.c	2026-11-27 21:59:50
 @@ -1,5 +1,6 @@
  #include "zelda_rtl.h"
  #include "variables.h"

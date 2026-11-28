@@ -310,6 +310,42 @@ static void QuickStart(void) {
   }
 }
 
+EM_JS(void, js_death, (void), {
+  if (Module.onDeath) Module.onDeath();
+});
+
+// Death Link. A death is Link reaching the game over module. A kill asked for by another player waits until Link is
+// free, then does exactly what lethal damage does; that death is not reported back, or two players would keep killing
+// each other.
+static int g_kill_wait, g_dl_quiet;
+EMSCRIPTEN_KEEPALIVE void rando_death_link(void) { g_kill_wait = 900; }
+
+static void DeathLinkTick(void) {
+  static uint8 prev_module;
+  if (g_dl_quiet > 0) g_dl_quiet--;
+  if (main_module_index == 18 && prev_module != 18) {
+    if (g_dl_quiet > 0) g_dl_quiet = 0;
+    else js_death();
+    g_kill_wait = 0;
+  }
+  prev_module = main_module_index;
+  if (g_kill_wait > 0) {
+    g_kill_wait--;
+    if ((main_module_index == 7 || main_module_index == 9) && submodule_index == 0 && LinkIsFree() && link_health_current != 0) {
+      mapbak_TM = TM_copy;
+      mapbak_TS = TS_copy;
+      saved_module_for_menu = main_module_index;
+      main_module_index = 18;
+      submodule_index = 1;
+      countdown_for_blink = 0;
+      link_hearts_filler = 0;
+      link_health_current = 0;
+      g_dl_quiet = 1000;
+      g_kill_wait = 0;
+    }
+  }
+}
+
 void Rando_Tick(void) {
   // Module 0x19 is the Triforce room, entered when Link touches the Triforce after Ganon; 0x1A is the credits.
   if (!g_goal_sent && g_enabled && (main_module_index == 0x19 || main_module_index == 0x1a)) {
@@ -318,6 +354,7 @@ void Rando_Tick(void) {
   }
   // Go straight to the file select once the intro has loaded its graphics (submodule 2), as if Start was pressed.
   if (main_module_index == 0 && submodule_index >= 2) FadeMusicAndResetSRAMMirror();
+  if (g_enabled) DeathLinkTick();
   if (g_quickstart) QuickStart();
   if (g_queue_len == 0 || !LinkIsFree()) return;
   int idx = g_queue_idx[0];
