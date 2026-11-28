@@ -349,6 +349,11 @@ static void DeathLinkTick(void) {
 // Open mode: the intro is skipped and Zelda is already rescued, so a new file starts with the game offering Link's house
 // or the Sanctuary. The uncle is still in the secret passage with his item (his scene in the house is gone), and giving
 // it must not put the story back to "uncle met" (see Uncle_InPassage).
+// Medallions that open Misery Mire (0) and Turtle Rock (1): 1 Bombos, 2 Ether, 3 Quake. Vanilla is Ether and Quake.
+static int g_medallion[2] = {2, 3};
+EMSCRIPTEN_KEEPALIVE void rando_set_medallions(int mire, int turtle) { g_medallion[0] = mire; g_medallion[1] = turtle; }
+int Rando_MedallionNeeded(int dungeon) { return g_medallion[dungeon]; }
+
 static int g_open;
 EMSCRIPTEN_KEEPALIVE void rando_set_open(int on) { g_open = on; }
 

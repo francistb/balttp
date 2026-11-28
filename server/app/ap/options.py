@@ -10,6 +10,7 @@ SCHEMA: Dict[str, dict] = {
     "glitches_required": {"label": "Logic", "choices": ["none", "minor_glitches"], "default": "none"},
     "dark_room_logic": {"label": "Dark room logic", "choices": ["lamp", "torches", "none"], "default": "lamp"},
     "crystals_gt": {"label": "Crystals needed to open Ganon's Tower", "choices": ["0", "1", "2", "3", "4", "5", "6", "7"], "default": "7"},
+    "shuffle_medallions": {"label": "Shuffle the medallions that open Misery Mire and Turtle Rock (the tracker shows which)", "choices": ["off", "on"], "default": "off"},
     "uncle_sword": {"label": "Link's Uncle", "choices": ["always a sword", "any weapon"], "default": "always a sword"},
     "shuffle_ground": {"label": "Shuffle the tablets, the flute spot and the torch and cage keys", "choices": ["on", "off"], "default": "on"},
     "shuffle_hearts": {"label": "Shuffle heart pieces (17 of 24; the rest are in chests)", "choices": ["on", "off"], "default": "on"},
@@ -68,9 +69,10 @@ def to_ap(options: Dict[str, Any], exclude: List[str]) -> Dict[str, Any]:
         "mode": options["mode"], "entrance_shuffle": "vanilla", "key_drop_shuffle": False, "shuffle_prizes": "off",
         "pot_shuffle": False, "enemy_shuffle": False, "boss_shuffle": "none", "shop_item_slots": 0,
         "goal": "ganon", "exclude_locations": exclude,
-        # Archipelago picks these at random by default, but the engine only opens Misery Mire with the Ether and
-        # Turtle Rock with the Quake medallion, so a seed asking for another one could not be finished.
-        "misery_mire_medallion": "ether", "turtle_rock_medallion": "quake",
+        # Vanilla is Ether for Misery Mire and Quake for Turtle Rock; shuffled, Archipelago picks (the engine opens the
+        # entrances with whichever the seed asks for, see Rando_TryOpenEntrance in web/rando.c).
+        "misery_mire_medallion": "random" if options["shuffle_medallions"] == "on" else "ether",
+        "turtle_rock_medallion": "random" if options["shuffle_medallions"] == "on" else "quake",
         "item_pool": options["item_pool"], "glitches_required": options["glitches_required"],
         "dark_room_logic": options["dark_room_logic"],
         # The game enforces this one (web/rando.c). Ganon's own crystal count stays at Archipelago's default: the

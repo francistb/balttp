@@ -101,7 +101,8 @@ def generate(spec: dict) -> dict:
                 continue
             locs[loc.name] = {"addr": loc.address, "item": loc.item.name, "owner": loc.item.player,
                               "progression": bool(loc.item.advancement)}
-        out[str(pid)] = {"locations": locs, "start": [i.name for i in mw.precollected_items[pid]]}
+        out[str(pid)] = {"locations": locs, "start": [i.name for i in mw.precollected_items[pid]],
+                         "medallions": list(mw.worlds[pid].required_medallions)}
     mw.spoiler.create_playthrough(create_paths=False)
     return {"ok": True, "seed": seed, "players": out, "playthrough": _playthrough(mw, out)}
 

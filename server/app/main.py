@@ -384,17 +384,18 @@ def room_spoiler(code: str, profile: dict = Depends(current_profile)):
 
 
 # ---- realtime ------------------------------------------------------------------------------------
-def game_settings(player: dict) -> dict:
+def game_settings(player: dict, medallions: Optional[list] = None) -> dict:
     """Per-player rules the game itself has to enforce."""
     opts = ap_options.clean(player.get("options") or {})
-    return {"crystals_gt": int(opts["crystals_gt"]), "mode": opts["mode"]}
+    mm, tr = medallions or ["ether", "quake"]
+    return {"crystals_gt": int(opts["crystals_gt"]), "mode": opts["mode"], "misery_mire_medallion": mm, "turtle_rock_medallion": tr}
 
 
 async def send_seed(conn, room: dict):
     if room["status"] == "started":
         await hub.send(conn, {"type": "seed", "you": conn.pid,
                               "locations": room["seed"]["locs"][str(conn.pid)],
-                              "settings": game_settings(room["players"][str(conn.pid)])})
+                              "settings": game_settings(room["players"][str(conn.pid)], room["seed"].get("medallions", {}).get(str(conn.pid)))})
 
 
 @app.websocket("/ws/{code}")

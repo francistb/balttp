@@ -316,8 +316,13 @@ class Rooms:
                         row["for"] = names[e["owner"]]
                 groups.setdefault(group_of(e["loc"]), []).append(row)
             ordered = [g for g in DUNGEON_ORDER if g in groups] + ([OTHER_GROUP] if OTHER_GROUP in groups else [])
+            hints = {}
+            if room["players"][pid]["options"].get("shuffle_medallions") == "on":
+                mm, tr = room["seed"].get("medallions", {}).get(pid, ["ether", "quake"])
+                hints = {"Misery Mire": "needs " + mm.title(), "Turtle Rock": "needs " + tr.title()}
             out[pid] = [{"name": g, "total": len(groups[g]), "checked": sum(r["checked"] for r in groups[g]),
-                         "locs": sorted(groups[g], key=lambda r: r["name"])} for g in ordered]
+                         "locs": sorted(groups[g], key=lambda r: r["name"]), **({"hint": hints[g]} if g in hints else {})}
+                        for g in ordered]
         return {"players": out}
 
     def stats(self, room: dict) -> dict:

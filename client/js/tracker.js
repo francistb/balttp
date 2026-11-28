@@ -137,7 +137,7 @@ function pips(mem, name) {
 function groupsHtml(mem, groups, open) {
   return groups.map(g => `
     <details class="dung" data-g="${esc(g.name)}" ${open.has(g.name) ? 'open' : ''}>
-      <summary><span class="name">${esc(g.name)}</span>${pips(mem, g.name)}<span class="count ${g.checked === g.total ? 'done' : ''}">${g.checked}/${g.total}</span></summary>
+      <summary><span class="name">${esc(g.name)}${g.hint ? ` <span class="muted">· ${esc(g.hint)}</span>` : ''}</span>${pips(mem, g.name)}<span class="count ${g.checked === g.total ? 'done' : ''}">${g.checked}/${g.total}</span></summary>
       <div class="locs">${g.locs.map(l => l.checked
         ? `<div class="done">✓ ${esc(l.name)} — ${esc(l.item)}${l.for ? ' → ' + esc(l.for) : ''}</div>`
         : `<div class="todo">○ ${esc(l.name)}</div>`).join('')}</div>

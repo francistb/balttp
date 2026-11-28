@@ -50,6 +50,7 @@ def build_seed(pids: List[int], result: dict) -> dict:
     """
     locs: Dict[str, Dict[str, dict]] = {}
     start: Dict[str, List[dict]] = {}
+    medallions: Dict[str, List[str]] = {}
     for ap_pid, data in result["players"].items():
         pid = pids[int(ap_pid) - 1]
         mine: Dict[str, dict] = {}
@@ -68,11 +69,12 @@ def build_seed(pids: List[int], result: dict) -> dict:
             }
         locs[str(pid)] = mine
         start[str(pid)] = [{"item": item_id(n), "name": n} for n in data["start"] if item_id(n) is not None]
+        medallions[str(pid)] = [m.lower() for m in data.get("medallions", ["Ether", "Quake"])]
     spoiler = {"playthrough": [
         {"sphere": s["sphere"], "entries": [{"player": pids[e["player"] - 1], "loc": e["loc"], "item": e["item"],
                                             "owner": pids[e["owner"] - 1]} for e in s["entries"]]}
         for s in result.get("playthrough", [])]}
-    return {"value": result["seed"], "locs": locs, "start": start, "spoiler": spoiler}
+    return {"value": result["seed"], "locs": locs, "start": start, "medallions": medallions, "spoiler": spoiler}
 
 
 def generate(pids: List[int], player_options: List[Dict[str, Any]]) -> dict:

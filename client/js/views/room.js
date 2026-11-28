@@ -10,6 +10,8 @@ import { createTracker, summarize } from '../tracker.js';
 import { $, $$, askText, copyText, esc, toast } from '../ui.js';
 import { VideoMesh } from '../video.js';
 
+const MEDALLIONS = { bombos: 1, ether: 2, quake: 3 };
+
 const listToArr = v => v.split(',').map(x => x.trim()).filter(Boolean);
 const invToObj = v => listToArr(v).reduce((o, n) => (o[n] = (o[n] || 0) + 1, o), {});
 const objToInv = o => Object.entries(o || {}).flatMap(([n, c]) => Array(c).fill(n)).join(', ');
@@ -317,6 +319,7 @@ export async function mount(view, { code }) {
           M._rando_set_menu?.(MENU_SPEEDS[menuSpeedOf(app.profile.prefs)]);
           M._rando_set_gt_crystals?.(seed.settings?.crystals_gt ?? 7);
           M._rando_set_open?.(seed.settings?.mode === 'open' ? 1 : 0);
+          M._rando_set_medallions?.(MEDALLIONS[seed.settings?.misery_mire_medallion] || 2, MEDALLIONS[seed.settings?.turtle_rock_medallion] || 3);
           M._rando_quickstart?.(state.sandbox_dark ? 2 : state.sandbox ? 1 : 0);
           for (const [loc, e] of Object.entries(seed.locations)) M._rando_set_location(+loc, e.item, e.owner === me ? 0 : 1);
           engineReady = true;

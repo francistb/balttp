@@ -87,7 +87,7 @@ def room_flow(ann, bob, cat):
     assert c.post(f"/api/rooms/{code}/options", headers=H(bob), json={"options": {"item_pool": "nope"}}).status_code == 400
     assert c.post(f"/api/rooms/{code}/options", headers=H(bob), json={"options": {"item_pool": "hard", "death_link": "on"}}).status_code == 200
     assert c.post(f"/api/rooms/{code}/options", headers=H(ann), json={"options": {"death_link": "on"}}).status_code == 200
-    assert c.post(f"/api/rooms/{code}/options", headers=H(cat), json={"options": {"start_inventory": {"Lamp": 1}}}).status_code == 200
+    assert c.post(f"/api/rooms/{code}/options", headers=H(cat), json={"options": {"start_inventory": {"Lamp": 1}, "shuffle_medallions": "on"}}).status_code == 200
     assert c.get("/api/me", headers=H(bob)).json()["prefs"]["lobby_options"]["item_pool"] == "hard"  # remembered
     assert c.post(f"/api/rooms/{code}/start", headers=H(bob)).status_code == 403
     st = c.get(f"/api/rooms/{code}", headers=H(ann)).json()
@@ -157,6 +157,10 @@ def room_flow(ann, bob, cat):
     tr = c.get(f"/api/rooms/{code}/tracker", headers=H(ann)).json()["players"]["1"]
     assert tr[0]["name"] == "Hyrule Castle" and sum(g["total"] for g in tr) == ALL
     assert sum(g["checked"] for g in tr) == 1
+    tr_all = c.get(f"/api/rooms/{code}/tracker", headers=H(ann)).json()["players"]
+    assert not any("hint" in g for g in tr_all["1"]), "no medallion hint when they are not shuffled"
+    hints = {g["name"]: g["hint"] for g in tr_all["3"] if "hint" in g}
+    assert set(hints) == {"Misery Mire", "Turtle Rock"} and all(h in ("needs Ether", "needs Bombos", "needs Quake") for h in hints.values()), hints
     hidden = [r for g in tr for r in g["locs"] if not r["checked"]]
     assert hidden and all("item" not in r for r in hidden), "unopened chests must not reveal contents"
 
@@ -215,6 +219,11 @@ def translation_sweep():
         seed = G.build_seed([1, 2], res)
         assert any(e["loc"] == "Link's Uncle" for e in seed["locs"]["1"].values()), "the uncle's location is still there in open mode"
         print(f"  open    {pool:7} {dark:5} {logic:14} ok")
+    res = G.run_worker(3000, [O.clean({}), O.clean({"shuffle_medallions": "on"})])
+    seed = G.build_seed([1, 2], res)
+    assert seed["medallions"]["1"] == ["ether", "quake"], seed["medallions"]
+    assert all(m in ("ether", "bombos", "quake") for m in seed["medallions"]["2"]), seed["medallions"]
+    print("  medallions", seed["medallions"], "ok")
 
 
 def picker_flow(ann, bob, cat):

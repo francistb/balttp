@@ -20,9 +20,11 @@
 - Game mode "Open" is in (lobby option; new files start at the spawn menu with Zelda rescued, the uncle waits in the secret
   passage). Seen working: seed generation, the menu, starting in the house, the uncle's sprite in the passage. Not seen:
   the uncle's gift itself (the change that keeps the story at "Zelda rescued" instead of resetting it) and a full game.
-- Medallion shuffle: the generator now pins Misery Mire to Ether and Turtle Rock to Quake because the engine only knows
-  those. Offering Archipelago's random choice needs an engine patch that reads the required medallion per seed
-  (the seed's `required_medallions` would have to reach the game) plus a lobby option.
+- Medallion shuffle (lobby option, off by default; vanilla is Ether for Misery Mire and Turtle Rock Quake): the seed's
+  required medallions reach the game and the tracker shows "needs X" next to the two dungeons. The carved medallion
+  symbols at the two entrances still show the vanilla ones (Archipelago patches the ROM sprites for them; the engine's
+  equivalent has not been found), so the tracker is the only hint. Checked in play: each medallion opens only the
+  entrance that wants it; not checked: a full game with shuffled medallions.
 - Death Link (lobby option) is in, tested with a scripted second player. Not tried: a real two-browser game, and a
   death while falling, in a cutscene or with a fairy in a bottle (the kill waits up to 15 seconds for Link to be free).
 - Game progress (Games page) counts a player's goal when the game enters the Triforce room (module 0x19); that trigger
