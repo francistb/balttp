@@ -43,7 +43,7 @@
   transitions are not looked at.
 
 ## Admin page
-- Not done: promoting or demoting admins, and editing a player's preferences.
+- Not done: editing a player's preferences. Promoting and demoting admins and marking a ROM verified are in (tested on the server; the buttons not clicked through).
 
 ## Deployment
 - The TURN relay profile (`docker compose --profile turn`) is written but untested on a real network.

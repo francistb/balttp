@@ -266,6 +266,15 @@ def admin_flow(ann, bob, cat):
     assert c.get("/api/me", headers=H(bob)).json()["name"] == "Robert"
     assert c.post(f"/api/admin/profiles/{ids['Ann']}/reset-rom", headers=H(ann)).status_code == 200
     assert c.get("/api/me", headers=H(ann)).json()["rom_ok"] is False
+    assert c.post(f"/api/admin/profiles/{ids['Ann']}/verify-rom", headers=H(bob)).status_code == 403
+    assert c.post(f"/api/admin/profiles/{ids['Ann']}/verify-rom", headers=H(ann)).status_code == 200
+    assert c.get("/api/me", headers=H(ann)).json()["rom_ok"] is True
+    assert c.put(f"/api/admin/profiles/{ids['Bob']}/admin", headers=H(bob), json={"admin": True}).status_code == 403
+    assert c.put(f"/api/admin/profiles/{ids['Ann']}/admin", headers=H(ann), json={"admin": False}).status_code == 400, "only admin"
+    assert c.put(f"/api/admin/profiles/{ids['Bob']}/admin", headers=H(ann), json={"admin": True}).status_code == 200
+    assert c.get("/api/me", headers=H(bob)).json()["admin"] is True
+    assert c.put(f"/api/admin/profiles/{ids['Bob']}/admin", headers=H(ann), json={"admin": False}).status_code == 200
+    assert c.get("/api/me", headers=H(bob)).json()["admin"] is False
     assert c.delete(f"/api/admin/profiles/{ids['Ann']}", headers=H(ann)).status_code == 400, "cannot remove yourself"
     rooms_list = c.get("/api/admin/rooms", headers=H(ann)).json()
     assert rooms_list and {"code", "status", "host", "players", "checks"} <= set(rooms_list[0])

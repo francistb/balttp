@@ -197,6 +197,24 @@ def admin_reset_rom(pid: int, _: dict = Depends(admin_profile)):
     return {"ok": True}
 
 
+@app.post("/api/admin/profiles/{pid}/verify-rom")
+def admin_verify_rom(pid: int, _: dict = Depends(admin_profile)):
+    if not profiles.get(pid):
+        raise HTTPException(404, "No such player")
+    profiles.set_rom_ok(pid)
+    return {"ok": True}
+
+
+class AdminBody(BaseModel):
+    admin: bool
+
+
+@app.put("/api/admin/profiles/{pid}/admin")
+def admin_set_admin(pid: int, body: AdminBody, _: dict = Depends(admin_profile)):
+    guard(profiles.set_admin, pid, body.admin)
+    return {"ok": True}
+
+
 @app.delete("/api/admin/profiles/{pid}")
 def admin_remove_profile(pid: int, admin: dict = Depends(admin_profile)):
     guard(profiles.delete, admin, pid)

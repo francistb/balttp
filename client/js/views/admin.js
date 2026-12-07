@@ -16,7 +16,8 @@ export function mount(view) {
     return `<table class="tbl"><tr><th>Name</th><th>Joined</th><th>ROM</th><th>Games</th><th></th></tr>${rows.map(p => `
       <tr><td>${esc(p.name)}${p.is_admin ? ' ★' : ''}</td><td>${date(p.created)}</td><td>${p.rom_ok ? 'checked' : '—'}</td><td>${p.rooms}</td>
       <td class="row" style="gap:6px"><button class="ghost small" data-rename="${p.id}" data-name="${esc(p.name)}">Rename</button>
-        <button class="ghost small" data-reset="${p.id}" ${p.rom_ok ? '' : 'disabled'}>Reset ROM check</button>
+        ${p.rom_ok ? `<button class="ghost small" data-reset="${p.id}">Reset ROM check</button>` : `<button class="ghost small" data-verify="${p.id}" data-name="${esc(p.name)}">Mark ROM verified</button>`}
+        <button class="ghost small" data-admin="${p.id}" data-on="${p.is_admin ? 0 : 1}" data-name="${esc(p.name)}">${p.is_admin ? 'Remove admin' : 'Make admin'}</button>
         <button class="ghost small danger" data-remove="${p.id}" data-name="${esc(p.name)}" ${p.id === app.profile.id ? 'disabled' : ''}>Remove</button></td></tr>`).join('')}</table>`;
   };
 
@@ -53,6 +54,13 @@ export function mount(view) {
       if (name && name !== b.dataset.name) run(() => api(`/api/admin/profiles/${b.dataset.rename}`, { method: 'PUT', body: { name } }), 'Renamed');
     });
     $$('[data-reset]', view).forEach(b => b.onclick = () => run(() => api(`/api/admin/profiles/${b.dataset.reset}/reset-rom`, { method: 'POST', body: {} }), 'ROM check reset'));
+    $$('[data-verify]', view).forEach(b => b.onclick = async () => {
+      if (await confirmBox('Mark ROM verified', `Give ${b.dataset.name} the game assets without a ROM check?`, 'Mark verified')) run(() => api(`/api/admin/profiles/${b.dataset.verify}/verify-rom`, { method: 'POST', body: {} }), 'ROM marked verified');
+    });
+    $$('[data-admin]', view).forEach(b => b.onclick = async () => {
+      const on = b.dataset.on === '1';
+      if (await confirmBox(on ? 'Make admin' : 'Remove admin', on ? `Make ${b.dataset.name} an admin? They can manage players, games and invites.` : `Remove admin rights from ${b.dataset.name}?`, on ? 'Make admin' : 'Remove')) run(() => api(`/api/admin/profiles/${b.dataset.admin}/admin`, { method: 'PUT', body: { admin: on } }), on ? 'Now an admin' : 'No longer an admin');
+    });
     $$('[data-remove]', view).forEach(b => b.onclick = async () => {
       if (await confirmBox('Remove player', `Remove ${b.dataset.name}? Their sign-in stops working. Their name stays in finished games.`, 'Remove')) run(() => api(`/api/admin/profiles/${b.dataset.remove}`, { method: 'DELETE' }), 'Removed');
     });

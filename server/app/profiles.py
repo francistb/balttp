@@ -143,6 +143,14 @@ class Profiles:
     def reset_rom(self, profile_id: int):
         self.db.run("UPDATE profiles SET rom_ok=0 WHERE id=?", (profile_id,))
 
+    def set_admin(self, profile_id: int, admin: bool):
+        target = self.get(profile_id)
+        if not target:
+            raise ProfileError(404, "No such player")
+        if not admin and target["is_admin"] and self.db.one("SELECT COUNT(*) AS n FROM profiles WHERE is_admin=1")["n"] <= 1:
+            raise ProfileError(400, "That is the only admin")
+        self.db.run("UPDATE profiles SET is_admin=? WHERE id=?", (1 if admin else 0, profile_id))
+
     def delete(self, actor: Dict[str, Any], profile_id: int):
         target = self.get(profile_id)
         if not target:
