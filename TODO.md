@@ -35,6 +35,9 @@
 ## Play experience
 - Save backup: untested are the "two diverged copies" dialog, a real in-game save uploading, and the upload on closing
   the tab.
+- Phone play: the fullscreen button (⛶) fills the screen and shows on-screen buttons (d-pad, A/B/X/Y, L/R, Select/Start,
+  sent as the profile's keymap keys). Seen with scripted touches in a phone-sized pane only: not tried on a real phone
+  (iPhone uses a CSS fill, no real fullscreen; landscape lock is Android-only), and the buttons are fixed in place.
 - Widescreen: other screen wipes (entering or leaving a dungeon) may still be 4:3. Side-door and up/down dungeon
   transitions and left/right overworld screen scrolls are handled; overworld up/down scrolls, mirror warps and mosaic
   transitions are not looked at.

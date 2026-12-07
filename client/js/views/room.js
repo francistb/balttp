@@ -3,6 +3,7 @@ import { app, toastErr } from '../app.js';
 import { engine, readMem, startEngine } from '../engine.js';
 import { createSaveSync } from '../savesync.js';
 import { startGamepad, stopGamepad } from '../gamepad.js';
+import { createTouchControls } from '../touch.js';
 import { ASPECTS, BEEPS, MENU_SPEEDS, aspectOf, beepOf, menuSpeedOf } from '../keys.js';
 import { captureRomIcons, hasRomIcons } from '../romicons.js';
 import { giveEverything, refillHealth, spawnHeart, toggleWalls } from '../sandbox.js';
@@ -38,6 +39,7 @@ export async function mount(view, { code }) {
   let disposed = false, gameBuilt = false;
   let seedResolve, engineReady = false, pending = [], lastMemKey = '';
   const timers = [];
+  const cleanups = [];
   const seedPromise = new Promise(r => { seedResolve = r; });
   // Everything the server holds for this player. What the game has already been given is tracked inside its own save
   // (see web/rando.c), so an item that was never saved is handed out again.
@@ -258,7 +260,7 @@ export async function mount(view, { code }) {
         <div class="stage" id="stage" style="--ar:${ASPECTS[aspectOf(app.profile.prefs)]}">
           <canvas id="canvas" tabindex="-1"></canvas>
           <div class="overlay" id="overlay"></div>
-          <div class="toolbar"><button class="ghost small" id="fs" title="Fullscreen">⛶</button></div>
+          <div class="toolbar"><button class="ghost small" id="fs" title="Fullscreen with on-screen buttons">⛶</button></div>
         </div>
       </div>
       <aside class="g-feeds">
@@ -431,7 +433,23 @@ export async function mount(view, { code }) {
       gameBuilt = true;
       view.innerHTML = gameHtml();
       $$('[data-tab]', view).forEach(b => { b.onclick = () => { tab = b.dataset.tab; paneKey = ''; paintPane(); }; });
-      $('#fs', view).onclick = () => $('#stage', view).requestFullscreen?.();
+      const stage = $('#stage', view);
+      let dropTouch = null;
+      const setFs = on => {
+        stage.classList.toggle('fs', on);
+        document.body.classList.toggle('fs-lock', on);
+        $('#fs', view).textContent = on ? '✕' : '⛶';
+        dropTouch?.(); dropTouch = on ? createTouchControls(stage, () => app.profile.prefs) : null;
+      };
+      const exitFs = () => { if (document.fullscreenElement) document.exitFullscreen?.(); setFs(false); };
+      document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && stage.classList.contains('fs')) setFs(false); });
+      $('#fs', view).onclick = async () => {
+        if (stage.classList.contains('fs')) return exitFs();
+        setFs(true);
+        // iPhones have no element fullscreen: the .fs class alone fills the screen there.
+        try { await stage.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch {}
+      };
+      cleanups.push(() => { dropTouch?.(); document.body.classList.remove('fs-lock'); });
       ownTracker = createTracker($('#trk', view), { wide: true });
       if (engine.running) overlay(''); else showReady();
     }
@@ -451,6 +469,7 @@ export async function mount(view, { code }) {
     ws?.close();
     mesh?.close();
     stopGamepad();
+    cleanups.forEach(f => f());
   };
 }
 

@@ -142,3 +142,28 @@ pre.spoiler { white-space:pre-wrap; font-size:.75rem; background:var(--bg); padd
 button.danger { border-color:#a33; color:#f08a80; }
 button[type=submit].danger { background:#a33; color:#fff; }
 .tabs .tablink { flex:1; text-align:center; padding:10px 6px; color:var(--muted); font-weight:500; text-decoration:none; }
+
+/* Fullscreen with on-screen buttons (phones) */
+body.fs-lock { overflow:hidden; }
+.stage.fs { position:fixed; inset:0; z-index:100; max-width:none; width:100vw; height:100dvh; background:#000; display:flex; align-items:center; justify-content:center; }
+.stage.fs canvas { width:auto; height:100%; max-width:100%; border-radius:0; }
+.stage.fs .toolbar { z-index:3; }
+.touch { display:none; position:absolute; inset:0; z-index:2; pointer-events:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:none; }
+.stage.fs .touch { display:block; }
+.touch button, .touch .t-dpad { pointer-events:auto; touch-action:none; }
+.touch button { position:absolute; background:#fff3; color:#fffd; border:2px solid #fff6; border-radius:50%; font:bold 16px system-ui; width:clamp(44px,12vmin,64px); height:clamp(44px,12vmin,64px); padding:0; backdrop-filter:blur(2px); }
+.touch button.on { background:#fff7; }
+.t-dpad { position:absolute; left:3vmin; bottom:6vmin; width:clamp(120px,36vmin,190px); height:clamp(120px,36vmin,190px); border-radius:50%; background:#fff2; border:2px solid #fff5; }
+.t-dpad::before, .t-dpad::after { content:''; position:absolute; background:#fff4; border-radius:4px; }
+.t-dpad::before { left:50%; top:12%; bottom:12%; width:22%; transform:translateX(-50%); }
+.t-dpad::after { top:50%; left:12%; right:12%; height:22%; transform:translateY(-50%); }
+.t-face { position:absolute; right:3vmin; bottom:6vmin; width:clamp(130px,38vmin,200px); height:clamp(130px,38vmin,200px); }
+.t-face button.t-x { top:0; left:50%; transform:translateX(-50%); }
+.t-face button.t-b { bottom:0; left:50%; transform:translateX(-50%); }
+.t-face button.t-y { left:0; top:50%; transform:translateY(-50%); }
+.t-face button.t-a { right:0; top:50%; transform:translateY(-50%); }
+.t-shoulder button { border-radius:14px; width:clamp(60px,16vmin,90px); height:clamp(34px,9vmin,48px); top:3vmin; }
+.t-left button { left:3vmin; } .t-right button { right:3vmin; }
+.t-mid { position:absolute; left:50%; bottom:2vmin; transform:translateX(-50%); display:flex; gap:12px; }
+.t-mid button { position:static; border-radius:14px; width:auto; height:auto; padding:6px 14px; font-size:13px; }
+.stage.fs .toolbar { top:8px; left:50%; right:auto; transform:translateX(-50%); }
