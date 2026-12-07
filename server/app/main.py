@@ -504,5 +504,14 @@ async def revalidate_client_files(request, call_next):
 if not (CLIENT / "zelda3.wasm").exists():
     print("\n  The game is not built yet (client/zelda3.wasm is missing): run ./scripts_build_web.sh\n")
 
+@app.get("/", include_in_schema=False)
+def index_page():
+    # Cloudflare tells browsers to keep the stylesheet for hours; a version that changes with it gets around that. (Not the
+    # scripts: other modules import app.js without a query, and a second copy would be a second app state.)
+    version = int(max((f.stat().st_mtime for f in (CLIENT / "css").glob("*.css")), default=0))
+    html = (CLIENT / "index.html").read_text().replace('css/app.css"', 'css/app.css?v=%d"' % version)
+    return Response(html, media_type="text/html")
+
+
 if CLIENT.exists():
     app.mount("/", StaticFiles(directory=CLIENT, html=True), name="client")
