@@ -1,11 +1,11 @@
 #include <emscripten.h>
 #include <string.h>
-#include "../vendor/zelda3/src/types.h"
-#include "../vendor/zelda3/src/variables.h"
-#include "../vendor/zelda3/src/player.h"
-#include "../vendor/zelda3/src/ending.h"
-#include "../vendor/zelda3/snes/ppu.h"
-#include "../vendor/zelda3/src/zelda_rtl.h"
+#include "src/types.h"
+#include "src/variables.h"
+#include "src/player.h"
+#include "src/ending.h"
+#include "snes/ppu.h"
+#include "src/zelda_rtl.h"
 
 enum { kMaxLocations = 512, kQueueSize = 64, kForeignPlaceholder = 0x35 };
 

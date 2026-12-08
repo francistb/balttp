@@ -2,7 +2,7 @@ import { HUD_TILES } from './hudtiles.js';
 
 // Item icons drawn from the player's own running game: the HUD's tile maps (hudtiles.js, numbers only) are
 // decoded using the game's video memory and palette. The result lives in this browser only.
-const STORE = 'balttp.romicons.v1';
+const STORE = 'balttp.romicons.v2';
 let icons = {};
 let version = 0;
 
