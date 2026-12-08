@@ -6,6 +6,9 @@
 #include "src/ending.h"
 #include "snes/ppu.h"
 #include "src/zelda_rtl.h"
+#include "src/messaging.h"
+#include "src/select_file.h"
+#include "src/load_gfx.h"
 
 enum { kMaxLocations = 512, kQueueSize = 64, kForeignPlaceholder = 0x35 };
 
@@ -363,14 +366,60 @@ static void OpenStart(void) {
   sram_progress_flags |= 0x12;  // the uncle's scene in the house is over, and the priest is gone
 }
 
+// The intro animation plays unseen (the main loop skips drawing) until the title screen is up.
+int Rando_FastForward(void) { return main_module_index == 0 && submodule_index < 8; }
+
+// There is one save per player and room, so Start on the title screen skips the file select and the naming screen: it
+// loads the first used file, or creates one named after the player.
+static uint16 g_name[6] = {0xa9, 0xa9, 0xa9, 0xa9, 0xa9, 0xa9};
+static int g_name_len;
+// Called once per character of the player's name, after rando_set_name(0) cleared it.
+EMSCRIPTEN_KEEPALIVE void rando_set_name(int c) {
+  if (!c) { g_name_len = 0; for (int i = 0; i < 6; i++) g_name[i] = 0xa9; g_name[0] = 0; return; }
+  if (g_name_len >= 6) return;
+  int code = -1;
+  if (c == 'I' || c == 'l') code = 0x5f;  // the font draws these as their own narrow glyph
+  else if (c == 'i') code = 0x60;
+  else if (c >= 'A' && c <= 'Z') code = c - 'A';
+  else if (c >= 'a' && c <= 'z') code = 0x1a + c - 'a';
+  else if (c >= '0' && c <= '9') code = 0x76 + c - '0';
+  else if (c == ' ' && g_name_len) code = 0xa9;
+  if (code < 0) return;
+  if (code != 0xa9) code = (code & 0xf0) * 2 + (code & 0xf);  // the naming screen stores glyph tile numbers
+  if (!g_name_len) for (int i = 0; i < 6; i++) g_name[i] = 0xa9;
+  g_name[g_name_len++] = code;
+}
+
+static void AutoStartFile(void) {
+  int slot = 0;
+  while (slot < 3 && WORD(g_zenv.sram[slot * 0x500 + 0x3e5]) != 0x55aa) slot++;
+  if (slot == 3) {
+    slot = 0;
+    uint8 *sram = g_zenv.sram;
+    for (int i = 0; i < 6; i++) WORD(sram[kSrmOffs_Name + i * 2]) = g_name[i];
+    WORD(sram[0x3e5]) = 0x55aa;
+    WORD(sram[0x20c]) = 0xf000;
+    WORD(sram[0x20e]) = 0xf000;
+    WORD(sram[kSrmOffs_DiedCounter]) = 0xffff;
+    sram[0x340 + 44] = sram[0x340 + 45] = 0x18;  // starting hearts
+    sram[0x340 + 57] = 0xf8;
+    Intro_FixCksum(sram);
+    ZeldaWriteSram();
+  }
+  srm_var1 = slot * 2 + 2;
+  WORD(g_ram[0]) = slot * 0x500;
+  music_control = 0xf1;
+  CopySaveToWRAM();
+}
+
 void Rando_Tick(void) {
   // Module 0x19 is the Triforce room, entered when Link touches the Triforce after Ganon; 0x1A is the credits.
   if (!g_goal_sent && g_enabled && (main_module_index == 0x19 || main_module_index == 0x1a)) {
     g_goal_sent = 1;
     js_goal_reached();
   }
-  // Go straight to the file select once the intro has loaded its graphics (submodule 2), as if Start was pressed.
-  if (main_module_index == 0 && submodule_index >= 2) FadeMusicAndResetSRAMMirror();
+  if (main_module_index == 0 && submodule_index == 8) subsubmodule_index = 0xff;  // hold the title screen: no attract mode
+  if (main_module_index == 1 && submodule_index == 1) AutoStartFile();
   if (g_enabled) DeathLinkTick();
   if (g_quickstart) QuickStart();
   if (g_open && !g_quickstart) OpenStart();

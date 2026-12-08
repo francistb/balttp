@@ -7,7 +7,7 @@ export async function mount(view, { invite, next }) {
       <h1>A Link to the Past</h1>
       <p class="muted">Multiworld randomizer in your browser. This server is invite-only.</p>
       <label class="field">Invite code<input type="text" id="invite" value="${esc(invite)}" autocomplete="off"></label>
-      <label class="field">Your name<input type="text" id="name" maxlength="24" autocomplete="nickname"></label>
+      <label class="field">Your name<input type="text" id="name" maxlength="6" autocomplete="nickname"></label>
       <button id="go">Join</button>
       <p id="msg" class="err"></p>
     </div>`;

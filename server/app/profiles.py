@@ -10,7 +10,7 @@ from .db import DB
 
 INVITE_TTL_S = 7 * 24 * 3600
 MAX_OPEN_INVITES = 5
-NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.'-]{1,23}")
+NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.'-]{1,5}")
 SNES_BUTTONS = ["up", "down", "left", "right", "select", "start", "a", "b", "x", "y", "l", "r"]
 FEATURES = ["item_switch_lr", "wide_hud", "turn_while_dashing", "break_pots_with_sword"]
 ASPECTS = ["16:9", "16:10", "18:9", "4:3"]
@@ -97,7 +97,7 @@ class Profiles:
     def create(self, invite: str, name: str) -> Dict[str, Any]:
         name = name.strip()
         if not NAME_RE.fullmatch(name):
-            raise ProfileError(400, "Name must be 2-24 letters, numbers, spaces or . _ ' -")
+            raise ProfileError(400, "Name must be 2-6 letters, numbers, spaces or . _ ' -")
         with self.db.lock:
             inv = self.db.one("SELECT * FROM invites WHERE code=?", (invite,))
             if not inv or inv["used_by"] is not None or inv["expires"] < time.time():
@@ -121,7 +121,7 @@ class Profiles:
         if name is not None and name.strip() != profile["name"]:
             name = name.strip()
             if not NAME_RE.fullmatch(name):
-                raise ProfileError(400, "Name must be 2-24 letters, numbers, spaces or . _ ' -")
+                raise ProfileError(400, "Name must be 2-6 letters, numbers, spaces or . _ ' -")
             if self.db.one("SELECT 1 AS x FROM profiles WHERE name=? AND id<>?", (name, profile["id"])):
                 raise ProfileError(409, "Name already taken")
             self.db.run("UPDATE profiles SET name=? WHERE id=?", (name, profile["id"]))

@@ -508,8 +508,16 @@ diff -ruN z3-orig/src/hud.c z3/src/hud.c
    if (filtered_joypad_L & kJoypadL_L && (hud_cur_item_l == 0))
 diff -ruN z3-orig/src/main.c z3/src/main.c
 --- z3-orig/src/main.c	2026-10-02 19:58:23
-+++ z3/src/main.c	2026-11-27 23:20:22
-@@ -327,7 +327,7 @@
++++ z3/src/main.c	2026-12-07 20:59:08
+@@ -144,6 +144,7 @@
+   return SDL_HITTEST_NORMAL;
+ }
+ 
++int Rando_FastForward(void);
+ static void DrawPpuFrameWithPerf() {
+   int render_scale = PpuGetCurrentRenderScale(g_zenv.ppu, g_ppu_render_flags);
+   uint8 *pixel_buffer = 0;
+@@ -327,7 +328,7 @@
      g_config.audio_samples = kDefaultSamples;
  
    // set up SDL
@@ -518,6 +526,16 @@ diff -ruN z3-orig/src/main.c z3/src/main.c
      printf("Failed to init SDL: %s\n", SDL_GetError());
      return 1;
    }
+@@ -462,6 +463,9 @@
+     SDL_UnlockMutex(g_audio_mutex);
+ 
+     frameCtr++;
++
++    if (Rando_FastForward())
++      continue;
+ 
+     if ((g_turbo ^ (is_replay & g_replay_turbo)) && (frameCtr & (g_turbo ? 0xf : 0x7f)) != 0) {
+       continue;
 diff -ruN z3-orig/src/player.c z3/src/player.c
 --- z3-orig/src/player.c	2026-10-02 19:58:23
 +++ z3/src/player.c	2026-11-27 23:20:22

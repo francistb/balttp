@@ -26,7 +26,7 @@ export function mount(view) {
       <h1>Profile</h1>
       <div class="card stack">
         <h2>Account</h2>
-        <div class="row"><input type="text" id="name" value="${esc(app.profile.name)}" maxlength="24"><button id="rename" class="ghost">Rename</button></div>
+        <div class="row"><input type="text" id="name" value="${esc(app.profile.name)}" maxlength="6"><button id="rename" class="ghost">Rename</button></div>
         <div class="row">
           <span>ROM: ${app.profile.rom_ok ? '<b style="color:var(--ok)">verified</b>' : '<b class="err">not verified</b>'}</span>
           <label class="btn ghost small">${app.profile.rom_ok ? 'Check again' : 'Choose ROM'}<input type="file" id="rom" accept=".sfc,.smc"></label>

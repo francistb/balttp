@@ -317,6 +317,10 @@ export async function mount(view, { code }) {
           M.onGoal = () => { send({ type: 'goal' }); toast('You beat the game!'); };
           M.onDeath = () => send({ type: 'death' });
           M._rando_reset(1);
+          if (M._rando_set_name) {
+            M._rando_set_name(0);
+            for (const ch of state.players.find(p => p.id === me)?.name || app.profile.name || '') M._rando_set_name(ch.charCodeAt(0));
+          }
           M._rando_set_beep?.(BEEPS[beepOf(app.profile.prefs)]);
           M._rando_set_menu?.(MENU_SPEEDS[menuSpeedOf(app.profile.prefs)]);
           M._rando_set_gt_crystals?.(seed.settings?.crystals_gt ?? 7);
