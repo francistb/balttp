@@ -412,6 +412,60 @@ static void AutoStartFile(void) {
   CopySaveToWRAM();
 }
 
+// The flute and the shovel share one inventory slot, as do the mushroom and the powder, and the seed logic expects to keep
+// both. What is owned is remembered in an otherwise unused save byte, and A on the slot swaps between the two. The same
+// byte marks the one-off spots that vanilla only closed off because you held the item.
+#define OWNED g_ram[0xF38C]
+enum { kOwnShovel = 1, kOwnFlute = 2, kOwnFluteActive = 4, kOwnShroom = 8, kOwnPowder = 16,
+       kTakenFlute = 32, kTakenShroom = 64, kTakenPowder = 128 };
+
+static void NoteHeld(void) {
+  if (link_item_flute) OWNED |= link_item_flute == 1 ? kOwnShovel : link_item_flute == 2 ? kOwnFlute : kOwnFlute | kOwnFluteActive;
+  if (link_item_mushroom) OWNED |= link_item_mushroom == 1 ? kOwnShroom : kOwnPowder;
+}
+
+// Called as an item lands. A mushroom arriving while the powder is held leaves the slot as it was, so go by the item.
+void Rando_NoteItem(int item) {
+  if (item == 0x13) OWNED |= kOwnShovel;
+  if (item == 0x14) {
+    OWNED |= kOwnFlute;
+    if (OWNED & kOwnFluteActive) link_item_flute = 3;
+  }
+  if (item == 0x29) OWNED |= kOwnShroom;
+  if (item == 0x0d) OWNED |= kOwnPowder;
+}
+
+int Rando_SwapItem(int hud_item) {
+  NoteHeld();
+  if (hud_item == 5 && (OWNED & kOwnShroom) && (OWNED & kOwnPowder)) {
+    link_item_mushroom = link_item_mushroom == 1 ? 2 : 1;
+    return 1;
+  }
+  if (hud_item == 13 && (OWNED & kOwnShovel) && (OWNED & kOwnFlute)) {
+    link_item_flute = link_item_flute != 1 ? 1 : (OWNED & kOwnFluteActive) ? 3 : 2;
+    return 1;
+  }
+  return 0;
+}
+
+void Rando_ShroomGiven(void) {
+  OWNED &= ~kOwnShroom;
+  if (OWNED & kOwnPowder) link_item_mushroom = 2;
+}
+
+static int TakenBit(int loc) { return loc == 318 ? kTakenFlute : loc == 300 ? kTakenShroom : kTakenPowder; }
+void Rando_TakeSpot(int loc) { OWNED |= TakenBit(loc); }
+int Rando_SpotTaken(int loc) { return (OWNED & TakenBit(loc)) != 0; }
+
+// Standard mode: a starting weapon that runs on ammo must not run dry before the escape is over, or there is no way out.
+static void EscapeRefill(void) {
+  if (g_open || !g_enabled || sram_progress_indicator != 1) return;
+  uint8 weapon = g_item[311];
+  if ((weapon == 0x0b || weapon == 0x3b || weapon == kProgBow) && g_ram[0xF377] < 10) g_ram[0xF377] = 30;
+  if ((weapon == 0x31 || weapon == kBombCap5 || weapon == kBombCap10) && g_ram[0xF343] < 3) g_ram[0xF343] = 10;
+  if ((weapon == 0x07 || weapon == 0x15 || weapon == 0x18) && g_ram[0xF36E] < 0x20) g_ram[0xF36E] = 0x80;
+}
+
 void Rando_Tick(void) {
   // Module 0x19 is the Triforce room, entered when Link touches the Triforce after Ganon; 0x1A is the credits.
   if (!g_goal_sent && g_enabled && (main_module_index == 0x19 || main_module_index == 0x1a)) {
@@ -423,6 +477,10 @@ void Rando_Tick(void) {
   if (g_enabled) DeathLinkTick();
   if (g_quickstart) QuickStart();
   if (g_open && !g_quickstart) OpenStart();
+  if (main_module_index >= 7 && main_module_index < 20) {
+    NoteHeld();
+    EscapeRefill();
+  }
   if (g_queue_len == 0 || !LinkIsFree()) return;
   int idx = g_queue_idx[0];
   uint8 item = Resolve(g_queue[0]);

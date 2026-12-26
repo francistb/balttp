@@ -12,6 +12,16 @@
   pots and bushes with items (`pot_shuffle`), and the 33 key drops (`key_drop_shuffle`). Doing them means hooking the
   shop buy flow, the secret-item spawner (`kOverworldSecrets` / dungeon secrets) and the key-drop sprite code.
 
+## Differences from the randomizer's base patch
+Compared against part of z3randomizer (not Archipelago's fork, not all files). Done: flute/shovel and mushroom/powder are
+both kept (A on the slot swaps), Light World restart without the mirror, ammo refill during the standard escape.
+- Not seen in play: a real save and quit, the witch hand-over with both items, the one-off flute, mushroom and powder
+  spots.
+- Great fairies still make the vanilla trades (the Pyramid Fairy can give silver arrows and the golden sword).
+- Swamp Palace water reset rules, bunny state after Agahnim without the Moon Pearl, and a death in a Dark World dungeon
+  before Agahnim are not handled or checked.
+- Not read: the patch's item, boots, event and flipper code.
+
 ## Seed options and game extras
 - "Crystals needed to open Ganon's Tower" reaches the game and the generator, but the tower opening with fewer crystals
   has not been seen in play. Ganon's own crystal count has no check in the engine (only the silver arrows matter), so
